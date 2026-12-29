@@ -20,6 +20,8 @@ export class CanvasManager {
     this.scale = 1;
     this.offsetX = 0;
     this.offsetY = 0;
+    this.cameraOffsetX = 0;
+    this.cameraOffsetY = 0;
 
     this._onResize = this.resize.bind(this);
     this._resizeObserver = null;
@@ -83,29 +85,32 @@ export class CanvasManager {
   }
 
   /**
-   * Apply uniform world transform (with optional camera shake in world units).
+   * Apply uniform world transform (with optional camera/rig offset + shake in world units).
    */
-  beginWorldSpace(shakeX = 0, shakeY = 0) {
+  beginWorldSpace(shakeX = 0, shakeY = 0, offsetX = 0, offsetY = 0) {
+    this.cameraOffsetX = offsetX;
+    this.cameraOffsetY = offsetY;
     this.ctx.setTransform(
       this.dpr * this.scale,
       0,
       0,
       this.dpr * this.scale,
-      this.dpr * (this.offsetX + shakeX * this.scale),
-      this.dpr * (this.offsetY + shakeY * this.scale)
+      this.dpr * (this.offsetX + (offsetX + shakeX) * this.scale),
+      this.dpr * (this.offsetY + (offsetY + shakeY) * this.scale)
     );
   }
 
   /**
-   * Convert client pointer coordinates into logical world coordinates.
+   * Convert client pointer coordinates into logical world coordinates,
+   * accounting for live rig maneuvering offset.
    */
   clientToWorld(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const cssX = clientX - rect.left;
     const cssY = clientY - rect.top;
     return {
-      x: (cssX - this.offsetX) / this.scale,
-      y: (cssY - this.offsetY) / this.scale,
+      x: (cssX - this.offsetX) / this.scale - this.cameraOffsetX,
+      y: (cssY - this.offsetY) / this.scale - this.cameraOffsetY,
     };
   }
 }

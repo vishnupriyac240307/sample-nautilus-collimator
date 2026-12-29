@@ -37,7 +37,16 @@ export function createInitialState(chamberCount) {
     // Interaction state
     hoveredNodeId: null,
     selectedNodeId: null,
+    hoveredComponent: null, // { id, kind, label }
+    selectedComponent: null, // { id, kind, label, detail }
+    controlFeedback: '',
+    controlFeedbackTimer: 0,
+    controlFeedbackTone: 'info', // 'info' | 'warn' | 'lock'
     pointerWorld: { x: 600, y: 380, inside: false },
+
+    // Rig maneuvering offset & trench boundary warnings
+    rigOffset: { x: 0, y: 0 },
+    trenchClamp: { left: false, right: false, top: false, bottom: false },
 
     // Screen-shake impulse for resonance lock
     shakeIntensity: 0,
