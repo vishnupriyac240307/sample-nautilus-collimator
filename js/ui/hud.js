@@ -63,6 +63,9 @@ export class HudController {
     this.completeMoves = document.getElementById('complete-moves');
     this.completePar = document.getElementById('complete-par');
     this.completeTime = document.getElementById('complete-time');
+    this.completeScore = document.getElementById('complete-score');
+    this.completeRating = document.getElementById('complete-rating');
+    this.completeRewards = document.getElementById('complete-rewards');
     this.btnNext = document.getElementById('btn-next');
 
     this.victoryStars = document.getElementById('victory-stars');
@@ -324,7 +327,7 @@ export class HudController {
     }
   }
 
-  showLevelComplete(state, earnedStars, isLastChamber) {
+  showLevelComplete(state, earnedStars, isLastChamber, scoreInfo = null, rewardTitles = []) {
     const roman = ROMAN_NUMERALS[state.chamberIndex] || String(state.chamberIndex + 1);
     this.completeEyebrow.textContent = isLastChamber ? 'Final Chamber Aligned' : 'Resonance Achieved';
     this.completeTitle.textContent = `Chamber ${roman} Locked`;
@@ -332,6 +335,21 @@ export class HudController {
     this.completePar.textContent = String(state.parMoves);
     this.completeTime.textContent = formatTime(state.elapsedTime);
     this.btnNext.textContent = isLastChamber ? 'View Alignment' : 'Next Chamber';
+
+    if (scoreInfo && this.completeScore && this.completeRating) {
+      this.completeScore.textContent = `${scoreInfo.total} pts`;
+      this.completeRating.textContent = scoreInfo.rating;
+      this.completeRating.dataset.grade = scoreInfo.rating;
+    }
+    if (this.completeRewards) {
+      this.completeRewards.innerHTML = '';
+      for (const title of rewardTitles) {
+        const chip = document.createElement('span');
+        chip.className = 'reward-chip';
+        chip.textContent = `★ ${title}`;
+        this.completeRewards.appendChild(chip);
+      }
+    }
 
     this.completeStars.innerHTML = '';
     for (let i = 0; i < 3; i++) {

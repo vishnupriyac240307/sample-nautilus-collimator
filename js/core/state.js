@@ -142,8 +142,11 @@ function createEmptyProgress(count) {
   return {
     unlockedIndex: 0, // Level 1 (index 0) is always unlocked
     bestStars: Array(count).fill(0),
+    bestScores: Array(count).fill(0),
+    bestRatings: Array(count).fill(null),
     bestMoves: Array(count).fill(null),
     bestTimes: Array(count).fill(null),
+    achievements: [],
   };
 }
 
@@ -179,6 +182,8 @@ export function loadProgress(count, storageKey = 'nautilus_collimator_progress_v
     if (!raw) return createEmptyProgress(count);
     const parsed = JSON.parse(raw);
     const bestStars = Array.from({ length: count }, (_, i) => Number(parsed.bestStars?.[i]) || 0);
+    const bestScores = Array.from({ length: count }, (_, i) => Number(parsed.bestScores?.[i]) || 0);
+    const bestRatings = Array.from({ length: count }, (_, i) => parsed.bestRatings?.[i] || null);
     const bestMoves = Array.from({ length: count }, (_, i) => {
       const value = parsed.bestMoves?.[i];
       return typeof value === 'number' ? value : null;
@@ -187,6 +192,9 @@ export function loadProgress(count, storageKey = 'nautilus_collimator_progress_v
       const value = parsed.bestTimes?.[i];
       return typeof value === 'number' ? value : null;
     });
+    const achievements = Array.isArray(parsed.achievements)
+      ? Array.from(new Set(parsed.achievements.map(String)))
+      : [];
     // Derive highest unlocked sequentially from completions + persisted unlockedIndex
     let derivedUnlocked = 0;
     for (let i = 1; i < count; i++) {
@@ -197,7 +205,7 @@ export function loadProgress(count, storageKey = 'nautilus_collimator_progress_v
       ? Math.max(0, Math.min(count - 1, Math.floor(Number(parsed.unlockedIndex))))
       : 0;
     const unlockedIndex = Math.max(derivedUnlocked, storedUnlocked);
-    return { unlockedIndex, bestStars, bestMoves, bestTimes };
+    return { unlockedIndex, bestStars, bestScores, bestRatings, bestMoves, bestTimes, achievements };
   } catch {
     return createEmptyProgress(count);
   }

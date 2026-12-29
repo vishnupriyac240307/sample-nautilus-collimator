@@ -17,6 +17,7 @@ import { computeBeamCollimation } from './engine/collimator.js';
 import { AbyssalEnvironment } from './engine/environment.js';
 import { AbyssalHazardSystem } from './engine/hazards.js';
 import { InputController } from './engine/input.js';
+import { ACHIEVEMENTS, computeChamberScore } from './engine/scoring.js';
 import { degToRad, dist, shortestAngleDelta } from './engine/math.js';
 import { traceOpticalSystem } from './engine/raycaster.js';
 import { instantiateChamberNodes, isRotatableNode } from './entities/opticalNodes.js';
@@ -778,9 +779,22 @@ class NautilusCollimatorGame {
       this.state.completeTimer += dt;
       if (this.state.completeTimer >= CONFIG.COMPLETE_DELAY_SECONDS) {
         const stars = computeStars(this.state.moves, this.state.parMoves);
-        this._recordProgress(this.state.chamberIndex, stars, this.state.moves, this.state.elapsedTime);
+        const scoreInfo = computeChamberScore({
+          chamberIndex: this.state.chamberIndex,
+          moves: this.state.moves,
+          par: this.state.parMoves,
+          elapsedTime: this.state.elapsedTime,
+          hullIntegrity: this.state.hullIntegrity,
+          parallelism: this.state.beamMetrics?.parallelism ?? 1,
+          alignedApertures: this.state.beamMetrics?.alignedApertures ?? this.state.lockedReceivers,
+          totalApertures: this.state.totalReceivers,
+        });
+        const rewardTitles = scoreInfo.unlockedAchievements
+          .map((id) => ACHIEVEMENTS.find((a) => a.id === id)?.title)
+          .filter(Boolean);
+        this._recordProgress(this.state.chamberIndex, stars, this.state.moves, this.state.elapsedTime, scoreInfo);
         const isLast = this.state.chamberIndex >= CHAMBERS.length - 1;
-        this.hud.showLevelComplete(this.state, stars, isLast);
+        this.hud.showLevelComplete(this.state, stars, isLast, scoreInfo, rewardTitles);
         this.setPhase(GAME_PHASES.LEVEL_COMPLETE);
       }
     }
@@ -810,7 +824,7 @@ class NautilusCollimatorGame {
     this.hud.updateMetrics(this.state);
   }
 
-  _recordProgress(index, stars, moves, time) {
+  _recordProgress(index, stars, moves, time, scoreInfo = null) {
     const p = this.state.progress;
     if (stars > p.bestStars[index]) {
       p.bestStars[index] = stars;
@@ -820,6 +834,18 @@ class NautilusCollimatorGame {
     }
     if (p.bestTimes[index] === null || time < p.bestTimes[index]) {
       p.bestTimes[index] = time;
+    }
+    if (scoreInfo) {
+      if (!Array.isArray(p.bestScores)) p.bestScores = [];
+      if (!Array.isArray(p.bestRatings)) p.bestRatings = [];
+      if (!Array.isArray(p.achievements)) p.achievements = [];
+      if (scoreInfo.total > (p.bestScores[index] || 0)) {
+        p.bestScores[index] = scoreInfo.total;
+        p.bestRatings[index] = scoreInfo.rating;
+      }
+      for (const id of scoreInfo.unlockedAchievements) {
+        if (!p.achievements.includes(id)) p.achievements.push(id);
+      }
     }
     unlockNextLevel(p, index, CHAMBERS.length);
     saveProgress(p);

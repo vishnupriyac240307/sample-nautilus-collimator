@@ -830,6 +830,59 @@ body {
   margin-top: 8px;
 }
 
+.score-banner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 6px 16px;
+  border-radius: var(--radius-pill);
+  background: rgba(6, 22, 34, 0.72);
+  border: 1px solid var(--brass-border);
+}
+
+.score-total {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--beam-cyan);
+}
+
+.score-rating {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #03131b;
+  background: var(--beam-gold);
+}
+
+.score-rating[data-grade="S"] {
+  background: linear-gradient(135deg, #ffe799, #52f59f);
+}
+
+.rewards-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.reward-chip {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--brass-bright);
+  background: rgba(212, 171, 95, 0.16);
+  border: 1px solid rgba(212, 171, 95, 0.42);
+}
+
 /* Responsive adjustments */
 @media (max-width: 1080px) {
   .telemetry {
