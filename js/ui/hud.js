@@ -40,6 +40,7 @@ export class HudController {
     this.beamWidthEl = document.getElementById('hud-beam-width');
     this.apertureEl = document.getElementById('hud-aperture');
     this.hullEl = document.getElementById('hud-hull');
+    this.scoreEl = document.getElementById('hud-score');
     this.balanceAEl = document.getElementById('hud-balance-a');
     this.balanceBEl = document.getElementById('hud-balance-b');
 
@@ -184,7 +185,13 @@ export class HudController {
     this.updateHazardDisplay(state.hazards, state.phase === GAME_PHASES.PLAYING);
     this.updateTutorialHint(state);
     this.updateHullReadout(state.hullIntegrity);
+    this.updateScoreReadout(state.liveScore);
     this.updateTelemetry(state.environment, state.clock, forceTelemetry);
+  }
+
+  updateScoreReadout(score = 0) {
+    if (!this.scoreEl) return;
+    this.scoreEl.textContent = String(Math.max(0, Math.round(score || 0)));
   }
 
   updateTutorialHint(state) {

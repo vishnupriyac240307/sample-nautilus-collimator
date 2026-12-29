@@ -768,6 +768,16 @@ class NautilusCollimatorGame {
       this.state.lockedReceivers = lockedCount;
       this.state.allLocked =
         this.state.totalReceivers > 0 && lockedCount === this.state.totalReceivers;
+      this.state.liveScore = computeChamberScore({
+        chamberIndex: this.state.chamberIndex,
+        moves: this.state.moves,
+        par: this.state.parMoves,
+        elapsedTime: this.state.elapsedTime,
+        hullIntegrity: this.state.hullIntegrity,
+        parallelism: this.state.beamMetrics?.parallelism ?? 0,
+        alignedApertures: this.state.beamMetrics?.alignedApertures ?? lockedCount,
+        totalApertures: this.state.totalReceivers,
+      }).total;
       this._syncSelectedComponentState();
 
       if (this.state.allLocked) {
