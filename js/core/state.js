@@ -8,6 +8,7 @@ export const GAME_PHASES = Object.freeze({
   PAUSED: 'paused',
   COMPLETING: 'completing', // golden lock-in animation before overlay
   LEVEL_COMPLETE: 'level_complete',
+  GAME_OVER: 'game_over',
   VICTORY: 'victory',
 });
 

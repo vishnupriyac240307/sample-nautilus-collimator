@@ -227,6 +227,21 @@
       </div>
     </section>
 
+    <!-- Game Over Overlay -->
+    <section id="overlay-game-over" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="panel compact-panel">
+        <p id="gameover-eyebrow" class="eyebrow">Hull Integrity Lost</p>
+        <h2 id="gameover-title" class="panel-title" style="color: var(--beam-coral);">Chamber Breach</h2>
+        <p id="gameover-reason" class="subtitle">
+          Critical pressure or hazard exposure breached the Nautilus hull.
+        </p>
+        <div class="stack-actions">
+          <button id="btn-gameover-retry" class="btn btn-primary" type="button">Retry Chamber</button>
+          <button id="btn-gameover-menu" class="btn btn-ghost" type="button">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Campaign Victory Overlay -->
     <section id="overlay-victory" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
       <div class="panel menu-panel">

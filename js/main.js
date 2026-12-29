@@ -82,7 +82,12 @@ class NautilusCollimatorGame {
       onAdjustBallast: (dir) => this.adjustBallast('all', dir),
       onAutoTrimBallast: () => this.autoTrimBallast(),
       onReset: () => {
-        if (this.state.phase === GAME_PHASES.PLAYING || this.state.phase === GAME_PHASES.PAUSED) {
+        if (
+          this.state.phase === GAME_PHASES.PLAYING ||
+          this.state.phase === GAME_PHASES.PAUSED ||
+          this.state.phase === GAME_PHASES.GAME_OVER ||
+          this.state.phase === GAME_PHASES.LEVEL_COMPLETE
+        ) {
           this.resetChamber();
         }
       },
@@ -245,6 +250,8 @@ class NautilusCollimatorGame {
       this.startGame(this._getFirstUnsolvedIndex());
     } else if (this.state.phase === GAME_PHASES.LEVEL_COMPLETE) {
       this.advanceChamber();
+    } else if (this.state.phase === GAME_PHASES.GAME_OVER) {
+      this.resetChamber();
     } else if (this.state.phase === GAME_PHASES.VICTORY) {
       this.startGame(0);
     }
@@ -696,9 +703,8 @@ class NautilusCollimatorGame {
         );
       }
       if (colRes.hullBreached) {
-        this._loadChamber(this.state.chamberIndex);
         this.sound.playReset();
-        this._setFeedback('Hull Breach · Chamber Re-stabilized', 'danger', 2.2);
+        this.setPhase(GAME_PHASES.GAME_OVER);
         return;
       }
     }

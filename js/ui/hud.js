@@ -54,6 +54,7 @@ export class HudController {
     this.overlayMenu = document.getElementById('overlay-menu');
     this.overlayPause = document.getElementById('overlay-pause');
     this.overlayComplete = document.getElementById('overlay-level-complete');
+    this.overlayGameOver = document.getElementById('overlay-game-over');
     this.overlayVictory = document.getElementById('overlay-victory');
 
     this.chamberButtons = document.getElementById('chamber-buttons');
@@ -86,6 +87,8 @@ export class HudController {
     document.getElementById('btn-pause-menu')?.addEventListener('click', () => this._cb.onMenu?.());
     document.getElementById('btn-next')?.addEventListener('click', () => this._cb.onNext?.());
     document.getElementById('btn-replay')?.addEventListener('click', () => this._cb.onReset?.());
+    document.getElementById('btn-gameover-retry')?.addEventListener('click', () => this._cb.onReset?.());
+    document.getElementById('btn-gameover-menu')?.addEventListener('click', () => this._cb.onMenu?.());
     document.getElementById('btn-play-again')?.addEventListener('click', () => this._cb.onStart?.(0));
     document.getElementById('btn-victory-menu')?.addEventListener('click', () => this._cb.onMenu?.());
 
@@ -157,6 +160,7 @@ export class HudController {
     this.overlayMenu.classList.toggle('hidden', phase !== GAME_PHASES.MENU);
     this.overlayPause.classList.toggle('hidden', phase !== GAME_PHASES.PAUSED);
     this.overlayComplete.classList.toggle('hidden', phase !== GAME_PHASES.LEVEL_COMPLETE);
+    this.overlayGameOver?.classList.toggle('hidden', phase !== GAME_PHASES.GAME_OVER);
     this.overlayVictory.classList.toggle('hidden', phase !== GAME_PHASES.VICTORY);
   }
 
