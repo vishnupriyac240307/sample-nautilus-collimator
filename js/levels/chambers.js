@@ -11,6 +11,7 @@ export const CHAMBERS = [
     id: 'outer-shell',
     name: 'Outer Shell',
     par: 2,
+    collimation: { targetPortFill: 0.44, targetStbdFill: 0.44, tolerance: 0.24 },
     nodes: [
       { id: 'e1', type: 'emitter', x: 420, y: 480, angle: 0, color: 'cyan' },
       { id: 'm1', type: 'mirror', x: 720, y: 480, startAngle: 90, solvedAngle: 135, stepDeg: 45 },
@@ -22,6 +23,7 @@ export const CHAMBERS = [
     id: 'bifurcation',
     name: 'Bifurcation',
     par: 3,
+    collimation: { targetPortFill: 0.56, targetStbdFill: 0.56, tolerance: 0.22 },
     nodes: [
       { id: 'e1', type: 'emitter', x: 370, y: 380, angle: 0, color: 'cyan' },
       { id: 's1', type: 'splitter', x: 540, y: 380, startAngle: 0, solvedAngle: 45, stepDeg: 45 },
@@ -35,6 +37,7 @@ export const CHAMBERS = [
     id: 'chromatic-gate',
     name: 'Chromatic Gate',
     par: 4,
+    collimation: { targetPortFill: 0.64, targetStbdFill: 0.44, tolerance: 0.2 },
     nodes: [
       { id: 'e1', type: 'emitter', x: 350, y: 480, angle: 0, color: 'cyan' },
       { id: 'b1', type: 'blocker', x: 600, y: 360, radius: 30 },
@@ -51,6 +54,7 @@ export const CHAMBERS = [
     id: 'twin-spiral',
     name: 'Twin Spiral',
     par: 4,
+    collimation: { targetPortFill: 0.46, targetStbdFill: 0.72, tolerance: 0.19 },
     nodes: [
       { id: 'e1', type: 'emitter', x: 600, y: 145, angle: 90, color: 'cyan' },
       { id: 's1', type: 'splitter', x: 600, y: 290, startAngle: 90, solvedAngle: 135, stepDeg: 45 },
@@ -70,6 +74,7 @@ export const CHAMBERS = [
     id: 'grand-nautilus',
     name: 'Grand Nautilus',
     par: 7,
+    collimation: { targetPortFill: 0.62, targetStbdFill: 0.78, tolerance: 0.18 },
     nodes: [
       { id: 'e1', type: 'emitter', x: 345, y: 380, angle: 0, color: 'cyan' },
       { id: 's1', type: 'splitter', x: 470, y: 380, startAngle: 45, solvedAngle: 135, stepDeg: 45 },

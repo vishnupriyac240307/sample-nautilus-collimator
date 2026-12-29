@@ -51,12 +51,23 @@ export const CONFIG = Object.freeze({
     MAX_SPEED_X: 118,
     MAX_SPEED_Y: 84,
     WATER_DRAG: 5.2,
-    BALLAST_STEP: 0.1,
-    BALLAST_MAX_TRIM: 0.32,
+    BALLAST_STEP: 0.08,
+    BALLAST_MAX_TRIM: 0.42,
     BALLAST_BUOYANCY_PULL: 26, // max resting vertical shift from ballast trim
     POD_FOCUS_STEP: 0.15,
     POD_HIT_RADIUS: 62,
     TANK_HIT_PAD: 10,
+  }),
+
+  // Core chamber ballast collimation & beam-width limits
+  COLLIMATION: Object.freeze({
+    MIN_BEAM_WIDTH: 2.2,
+    MAX_BEAM_WIDTH: 14.8,
+    MIN_BLOOM_WIDTH: 13,
+    MAX_BLOOM_WIDTH: 44,
+    LOCK_QUALITY_THRESHOLD: 0.62,
+    CHAMBER_OPTIMAL_BAND: 0.08,
+    DEFOCUSED_CHARGE_CAP: 0.68,
   }),
 });
 

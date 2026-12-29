@@ -156,16 +156,22 @@ export class BallastTank {
     this.height = height;
     this.fill = 0.35;
     this.targetFill = 0.35;
-    this.trimOffset = 0; // manual player ballast trim [-0.32, +0.32]
+    this.goalFill = 0.46; // chamber-optimal compression fill target shown in sight glass
+    this.pressureState = 'optimal'; // 'under' | 'optimal' | 'over'
+    this.pressureMPa = 32;
+    this.trimOffset = 0; // manual player ballast trim [-0.42, +0.42]
     this.sloshPhase = side === 'port' ? 0 : Math.PI * 0.85;
     this.state = RIG_STATES.STANDBY;
     this.ventFlash = 0;
   }
 
-  update(dt, { targetFill, state, venting }) {
+  update(dt, { targetFill, state, venting, goalFill, pressureState, pressureMPa }) {
     this.targetFill = clamp(targetFill, 0.14, 0.9);
-    this.fill = lerp(this.fill, this.targetFill, 1 - Math.exp(-dt * 2.4));
+    this.fill = lerp(this.fill, this.targetFill, 1 - Math.exp(-dt * 2.8));
     this.state = state;
+    if (typeof goalFill === 'number') this.goalFill = clamp(goalFill, 0.12, 0.92);
+    if (pressureState) this.pressureState = pressureState;
+    if (typeof pressureMPa === 'number') this.pressureMPa = pressureMPa;
     if (venting) {
       this.ventFlash = Math.min(1, this.ventFlash + dt * 3.2);
     } else {
@@ -489,11 +495,12 @@ export class NautilusVehicleRig {
     const tank = this.ballastTanks.find((t) => t.id === id);
     if (tank) {
       const fillPct = Math.round(clamp(tank.fill, 0, 1) * 100);
+      const goalPct = Math.round(clamp(tank.goalFill, 0, 1) * 100);
       return {
         id: tank.id,
         kind: 'ballast',
         label: tank.side === 'port' ? 'Port Ballast' : 'Stbd Ballast',
-        detail: `Fill ${fillPct}% · ${tank.state}`,
+        detail: `${fillPct}%/${goalPct}% · ${tank.pressureState.toUpperCase()}`,
       };
     }
     return null;
@@ -646,16 +653,30 @@ export class NautilusVehicleRig {
     if (this._ventBurstTimer > 0) {
       this._ventBurstTimer = Math.max(0, this._ventBurstTimer - dt);
     }
+    const col = state.collimation || {};
     const isVenting = this._ventBurstTimer > 0 || env.thermalPhaseKey === 'surge';
-    const tankState = isVenting
-      ? RIG_STATES.VENTING
-      : pressureNorm > 0.68
-        ? RIG_STATES.PRESSURIZED
-        : RIG_STATES.STANDBY;
     const baseFill = clamp(0.24 + pressureNorm * 0.62 - (isVenting ? 0.06 : 0), 0.16, 0.88);
     for (const tank of this.ballastTanks) {
+      const isPort = tank.side === 'port';
+      const pState = isPort ? col.portState || 'optimal' : col.stbdState || 'optimal';
+      const pMPa = isPort ? col.portMPa ?? env.pressureMPa ?? 32 : col.stbdMPa ?? env.pressureMPa ?? 32;
+      const gFill = isPort ? col.targetPortFill ?? 0.46 : col.targetStbdFill ?? 0.46;
+      const tankState = isVenting
+        ? RIG_STATES.VENTING
+        : pState === 'over'
+          ? RIG_STATES.PRESSURIZED
+          : pState === 'optimal'
+            ? RIG_STATES.LOCKED
+            : RIG_STATES.STANDBY;
       const targetFill = clamp(baseFill + tank.trimOffset, 0.12, 0.92);
-      tank.update(dt, { targetFill, state: tankState, venting: isVenting });
+      tank.update(dt, {
+        targetFill,
+        state: tankState,
+        venting: isVenting,
+        goalFill: gFill,
+        pressureState: pState,
+        pressureMPa: pMPa,
+      });
     }
 
     // Update attached particle emitters

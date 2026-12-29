@@ -841,9 +841,28 @@ export class GameRenderer {
 
   _drawBridgeConduits(ctx, rig, state) {
     const cy = rig.centerY;
+    const col = state.collimation || {};
+    const stateColor = (pState, fallback) =>
+      pState === 'optimal'
+        ? '#52f59f'
+        : pState === 'over'
+          ? '#ff9854'
+          : pState === 'under'
+            ? '#52b8e8'
+            : fallback;
     const bridges = [
-      { x1: 214, x2: rig.centerX - rig.mainRadius + 4, color: rig.chambers[0].accentColor, energy: rig.chambers[0].energy },
-      { x1: rig.centerX + rig.mainRadius - 4, x2: 986, color: rig.chambers[1].accentColor, energy: rig.chambers[1].energy },
+      {
+        x1: 214,
+        x2: rig.centerX - rig.mainRadius + 4,
+        color: state.allLocked ? '#ffcb57' : stateColor(col.portState, rig.chambers[0].accentColor),
+        energy: rig.chambers[0].energy,
+      },
+      {
+        x1: rig.centerX + rig.mainRadius - 4,
+        x2: 986,
+        color: state.allLocked ? '#ffcb57' : stateColor(col.stbdState, rig.chambers[1].accentColor),
+        energy: rig.chambers[1].energy,
+      },
     ];
 
     ctx.save();
@@ -1132,6 +1151,17 @@ export class GameRenderer {
       ctx.lineTo(winW * 0.5, ly);
       ctx.stroke();
     }
+
+    // Optimal target pressure notch line (glows green/gold when chamber hits optimal pressure!)
+    const goalY = winH * 0.5 - winH * clamp(tank.goalFill ?? 0.5, 0.12, 0.92);
+    const isOpt = tank.pressureState === 'optimal';
+    const isOver = tank.pressureState === 'over';
+    ctx.strokeStyle = isOpt ? '#52f59f' : isOver ? '#ff9854' : '#ffe082';
+    ctx.lineWidth = isOpt ? 2.6 : 1.9;
+    ctx.beginPath();
+    ctx.moveTo(-winW * 0.5, goalY);
+    ctx.lineTo(winW * 0.5, goalY);
+    ctx.stroke();
     ctx.restore();
 
     // Brass structural saddle straps
@@ -1140,12 +1170,27 @@ export class GameRenderer {
       ctx.fillRect(sx, -hh + 1, 4, tank.height - 2);
     }
 
-    // Status LED on opposite end-cap
+    // Status LED reflecting chamber pressure state
     const ledX = tank.side === 'port' ? hw - 9 : -hw + 9;
-    ctx.fillStyle = isVenting ? '#ff9d57' : isPressurized ? '#4cf7ea' : '#6f9eb0';
+    ctx.fillStyle = isOpt
+      ? '#52f59f'
+      : isOver
+        ? '#ff8a4c'
+        : isVenting
+          ? '#ffd38a'
+          : '#52b8e8';
     ctx.beginPath();
-    ctx.arc(ledX, 0, 3.2, 0, Math.PI * 2);
+    ctx.arc(ledX, 0, 3.4, 0, Math.PI * 2);
     ctx.fill();
+
+    // Concise pressure readout & state tag below each ballast tank
+    const arrow = isOpt ? '●' : isOver ? '▼' : '▲';
+    const tag = `${tank.side === 'port' ? 'A' : 'B'} ${arrow} ${tank.pressureMPa.toFixed(0)}MPa`;
+    ctx.font = '700 8.5px "Cascadia Mono", ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isOpt ? '#52f59f' : isOver ? '#ffb16b' : 'rgba(182, 234, 246, 0.88)';
+    ctx.fillText(tag, 0, hh + 12);
 
     // Subtle valve purge flare when actively venting
     if (tank.ventFlash > 0.05) {
@@ -1418,57 +1463,89 @@ export class GameRenderer {
   _drawBeams(ctx, state) {
     if (!state.rays.length) return;
 
+    const col = state.collimation || {};
+    const quality = clamp(col.quality ?? 0.85, 0, 1);
+    const bloomW = col.bloomWidthPx ?? 18;
+    const midW = col.beamWidthPx ?? 6.5;
+    const coreW = col.coreWidthPx ?? 2.2;
+    const scatterAlpha = col.scatterAlpha ?? 0;
+    const wobbleAmp = col.wobbleAmp ?? 0;
+    const isCollimated = col.beamState === 'collimated';
+
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
 
-    const pulseSpeed = 240;
+    const pulseSpeed = 210 + quality * 110;
 
     for (const ray of state.rays) {
       const palette = BEAM_COLORS[ray.color] || BEAM_COLORS.cyan;
-
-      // Pass 1: wide outer atmospheric bloom
-      ctx.strokeStyle = palette.glow;
-      ctx.lineWidth = 18;
-      ctx.globalAlpha = 0.26;
-      ctx.beginPath();
-      ctx.moveTo(ray.x1, ray.y1);
-      ctx.lineTo(ray.x2, ray.y2);
-      ctx.stroke();
-
-      // Pass 2: saturated mid beam
-      ctx.strokeStyle = palette.mid;
-      ctx.lineWidth = 6.5;
-      ctx.globalAlpha = 0.82;
-      ctx.beginPath();
-      ctx.moveTo(ray.x1, ray.y1);
-      ctx.lineTo(ray.x2, ray.y2);
-      ctx.stroke();
-
-      // Pass 3: incandescent coherent core
-      ctx.strokeStyle = palette.core;
-      ctx.lineWidth = 2.2;
-      ctx.globalAlpha = 0.96;
-      ctx.beginPath();
-      ctx.moveTo(ray.x1, ray.y1);
-      ctx.lineTo(ray.x2, ray.y2);
-      ctx.stroke();
-
-      // Traveling photon pulse packet along segment
       const dx = ray.x2 - ray.x1;
       const dy = ray.y2 - ray.y1;
       const len = Math.hypot(dx, dy);
+
+      // Lateral normal used for subtle pressure-imbalance beam shimmer
+      const nx = len > 1 ? -dy / len : 0;
+      const ny = len > 1 ? dx / len : 0;
+      const wobble =
+        wobbleAmp > 0.08
+          ? Math.sin(state.clock * 14 + ray.depth * 2.1) * wobbleAmp
+          : 0;
+      const mx = (ray.x1 + ray.x2) * 0.5 + nx * wobble;
+      const my = (ray.y1 + ray.y2) * 0.5 + ny * wobble;
+
+      const traceRayPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(ray.x1, ray.y1);
+        if (wobble !== 0 && len > 24) {
+          ctx.quadraticCurveTo(mx, my, ray.x2, ray.y2);
+        } else {
+          ctx.lineTo(ray.x2, ray.y2);
+        }
+      };
+
+      // Pass 0: Wide feathered scatter halo when ballast chambers are defocused
+      if (scatterAlpha > 0.03) {
+        ctx.strokeStyle = palette.glow;
+        ctx.lineWidth = bloomW * 1.45;
+        ctx.globalAlpha = scatterAlpha * 0.55;
+        traceRayPath();
+        ctx.stroke();
+      }
+
+      // Pass 1: Atmospheric optical bloom driven by ballast collimation width
+      ctx.strokeStyle = palette.glow;
+      ctx.lineWidth = bloomW;
+      ctx.globalAlpha = 0.22 + quality * 0.12;
+      traceRayPath();
+      ctx.stroke();
+
+      // Pass 2: Main beam ribbon (visibly narrows from ~14.8px → ~2.2px!)
+      ctx.strokeStyle = palette.mid;
+      ctx.lineWidth = midW;
+      ctx.globalAlpha = 0.62 + quality * 0.28;
+      traceRayPath();
+      ctx.stroke();
+
+      // Pass 3: Incandescent coherent core
+      ctx.strokeStyle = isCollimated ? '#ffffff' : palette.core;
+      ctx.lineWidth = coreW;
+      ctx.globalAlpha = 0.78 + quality * 0.22;
+      traceRayPath();
+      ctx.stroke();
+
+      // Traveling photon pulse packet along segment
       if (len > 36) {
         const travel = (state.clock * pulseSpeed + ray.depth * 90) % len;
         const px = ray.x1 + (dx / len) * travel;
         const py = ray.y1 + (dy / len) * travel;
-        const tailLen = Math.min(28, travel);
+        const tailLen = Math.min(isCollimated ? 34 : 20, travel);
         const tx = ray.x1 + (dx / len) * (travel - tailLen);
         const ty = ray.y1 + (dy / len) * (travel - tailLen);
 
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3.2;
-        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = isCollimated ? 3.0 : Math.max(2.6, coreW * 0.9);
+        ctx.globalAlpha = isCollimated ? 0.82 : 0.45;
         ctx.beginPath();
         ctx.moveTo(tx, ty);
         ctx.lineTo(px, py);

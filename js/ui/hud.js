@@ -30,6 +30,9 @@ export class HudController {
     this.movesEl = document.getElementById('hud-moves');
     this.parEl = document.getElementById('hud-par');
     this.timeEl = document.getElementById('hud-time');
+    this.beamWidthEl = document.getElementById('hud-beam-width');
+    this.balanceAEl = document.getElementById('hud-balance-a');
+    this.balanceBEl = document.getElementById('hud-balance-b');
 
     this.btnHint = document.getElementById('btn-hint');
     this.btnReset = document.getElementById('btn-reset');
@@ -145,7 +148,27 @@ export class HudController {
     this.iconAudioOff.classList.toggle('hidden', !state.audioMuted);
 
     this.updateControlBadge(state);
+    this.updateCollimationReadout(state.collimation);
     this.updateTelemetry(state.environment, state.clock, forceTelemetry);
+  }
+
+  updateCollimationReadout(col) {
+    if (!col || !this.beamWidthEl) return;
+    this.beamWidthEl.textContent = `${col.beamWidthPx.toFixed(1)} px`;
+    this.beamWidthEl.dataset.state = col.beamState || 'converging';
+
+    const fmt = (label, pState) =>
+      `${label} ${pState === 'optimal' ? '●' : pState === 'over' ? '▼' : '▲'}`;
+    if (this.balanceAEl) {
+      this.balanceAEl.textContent = fmt('A', col.portState);
+      this.balanceAEl.dataset.state = col.portState || 'under';
+      this.balanceAEl.title = `Port Chamber: ${col.portState} (${col.portMPa.toFixed(1)} MPa)`;
+    }
+    if (this.balanceBEl) {
+      this.balanceBEl.textContent = fmt('B', col.stbdState);
+      this.balanceBEl.dataset.state = col.stbdState || 'under';
+      this.balanceBEl.title = `Starboard Chamber: ${col.stbdState} (${col.stbdMPa.toFixed(1)} MPa)`;
+    }
   }
 
   updateControlBadge(state) {

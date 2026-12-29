@@ -67,6 +67,32 @@ export function createInitialState(chamberCount) {
       thermalPhaseKey: 'cold',
     },
 
+    // Live dual-chamber ballast collimation state (driven by collimator.js)
+    collimation: {
+      portFill: 0.45,
+      stbdFill: 0.45,
+      targetPortFill: 0.46,
+      targetStbdFill: 0.46,
+      portMPa: 31.4,
+      stbdMPa: 31.4,
+      pressureDiffMPa: 0,
+      portDelta: 0,
+      stbdDelta: 0,
+      portState: 'optimal',
+      stbdState: 'optimal',
+      pressureState: 'optimal',
+      quality: 0.9,
+      beamWidthPx: 3.2,
+      bloomWidthPx: 16,
+      coreWidthPx: 2.0,
+      scatterAlpha: 0.03,
+      wobbleAmp: 0,
+      beamState: 'collimated',
+      canLock: true,
+      chargeMultiplier: 1.2,
+      tolerance: 0.24,
+    },
+
     // Campaign progression (persisted in memory + localStorage if available)
     progress: createEmptyProgress(chamberCount),
 

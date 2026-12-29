@@ -9,6 +9,7 @@ import {
 } from './core/state.js';
 import { SoundEngine } from './engine/audio.js';
 import { CanvasManager } from './engine/canvas.js';
+import { computeBeamCollimation } from './engine/collimator.js';
 import { AbyssalEnvironment } from './engine/environment.js';
 import { InputController } from './engine/input.js';
 import { degToRad, dist, shortestAngleDelta } from './engine/math.js';
@@ -122,6 +123,12 @@ class NautilusCollimatorGame {
     this.state.chamberIndex = clampedIndex;
     this.state.chamberName = chamber.name;
     this.state.parMoves = chamber.par;
+    this.state.chamberCollimation = chamber.collimation || {
+      targetPortFill: 0.48,
+      targetStbdFill: 0.48,
+      tolerance: 0.22,
+    };
+    this._wasCollimated = false;
     this.state.moves = 0;
     this.state.elapsedTime = 0;
     this.state.completeTimer = 0;
@@ -144,6 +151,7 @@ class NautilusCollimatorGame {
     this.particles.clearEffects();
     this.environment.setChamberIndex(clampedIndex);
     this.vehicleRig.resetControls();
+    this._updateCollimationState();
     this._syncSelectedComponentState();
     this._recomputeOptics();
     this.hud.updateMetrics(this.state, true);
@@ -540,6 +548,42 @@ class NautilusCollimatorGame {
     this.hud.updateMetrics(this.state);
   }
 
+  _updateCollimationState() {
+    const portTank = this.vehicleRig.ballastTanks[0];
+    const stbdTank = this.vehicleRig.ballastTanks[1];
+    const pods = this.vehicleRig.chambers;
+    const podFocusAvg = pods.length
+      ? pods.reduce((sum, p) => sum + p.focusTrim, 0) / pods.length
+      : 0;
+    const target = this.state.chamberCollimation || {
+      targetPortFill: 0.48,
+      targetStbdFill: 0.48,
+      tolerance: 0.22,
+    };
+
+    const result = computeBeamCollimation({
+      portFill: portTank ? portTank.fill : 0.48,
+      stbdFill: stbdTank ? stbdTank.fill : 0.48,
+      targetPortFill: target.targetPortFill,
+      targetStbdFill: target.targetStbdFill,
+      ambientMPa: this.state.environment?.pressureMPa ?? 32.3,
+      heat: this.state.environment?.heat ?? 0,
+      podFocusAvg,
+      tolerance: target.tolerance,
+      limits: CONFIG.COLLIMATION,
+    });
+
+    this.state.collimation = result;
+
+    // Tactile lock-in chime + pulse when transitioning into razor-tight collimation
+    const isNowCollimated = result.beamState === 'collimated';
+    if (this.state.phase === GAME_PHASES.PLAYING && isNowCollimated && !this._wasCollimated) {
+      this.sound.playReceiverLock(3);
+      this._setFeedback(`Beam Collimated · ${result.beamWidthPx.toFixed(1)} px`, 'lock', 1.45);
+    }
+    this._wasCollimated = isNowCollimated;
+  }
+
   _recomputeOptics() {
     const result = traceOpticalSystem(this.state.nodes);
     this.state.rays = result.rays;
@@ -569,6 +613,7 @@ class NautilusCollimatorGame {
 
     this.particles.update(dt, this.state.clock);
     this.environment.update(dt, this.state);
+    this._updateCollimationState();
     const rigStatus = this.vehicleRig.update(dt, this.state, moveVec);
 
     if (rigStatus?.bumpedWall && this.state.phase === GAME_PHASES.PLAYING) {
@@ -600,7 +645,12 @@ class NautilusCollimatorGame {
     if (this.state.phase === GAME_PHASES.PLAYING) {
       this.state.elapsedTime += dt;
 
-      // Update harmonic receiver charging
+      // Update harmonic receiver charging (scaled by dual-chamber ballast collimation)
+      const col = this.state.collimation;
+      const canLock = col ? col.canLock : true;
+      const chargeMult = col ? col.chargeMultiplier : 1;
+      const defocusedCap = CONFIG.COLLIMATION.DEFOCUSED_CHARGE_CAP;
+
       let lockedCount = 0;
       let receiverIdx = 0;
       for (const node of this.state.nodes) {
@@ -608,7 +658,12 @@ class NautilusCollimatorGame {
         const wasLocked = node.charge >= 0.99;
 
         if (node.isLit) {
-          node.charge = Math.min(1, node.charge + dt * CONFIG.RECEIVER_CHARGE_RATE);
+          const ceiling = canLock ? 1 : defocusedCap;
+          if (node.charge < ceiling) {
+            node.charge = Math.min(ceiling, node.charge + dt * CONFIG.RECEIVER_CHARGE_RATE * chargeMult);
+          } else if (!canLock && node.charge > ceiling) {
+            node.charge = Math.max(ceiling, node.charge - dt * CONFIG.RECEIVER_DECAY_RATE * 0.45);
+          }
         } else {
           node.charge = Math.max(0, node.charge - dt * CONFIG.RECEIVER_DECAY_RATE);
         }
