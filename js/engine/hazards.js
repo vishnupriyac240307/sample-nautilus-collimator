@@ -74,6 +74,7 @@ export class AbyssalHazardSystem {
   reset(chamberIndex = 0, options = {}) {
     this.chamberIndex = clamp(chamberIndex, 0, 4);
     this.thermalMultiplier = options.thermalMultiplier ?? 1;
+    this.forceDualVents = Boolean(options.forceDualVents);
     this.ventPhase = VENT_PHASES.QUIET;
     this.ventIntensity = 0;
     // Slightly shorter calm interval on deeper chambers
@@ -169,6 +170,9 @@ export class AbyssalHazardSystem {
 
   _pickNextVentSide() {
     this._sideToggle += 1;
+    if (this.forceDualVents) {
+      return 'both';
+    }
     if (this.chamberIndex >= 3 && this._sideToggle % 3 === 0) {
       return 'both';
     }
