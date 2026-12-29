@@ -53,10 +53,14 @@ sample-nautilus-collimator/
 
 | Action | Input |
 | :--- | :--- |
-| Rotate optic clockwise | Left-click optic, or `E` / `Space` / `→` |
-| Rotate optic counter-clockwise | Right-click or `Shift + Click`, or `Q` / `←` |
-| Select next / previous optic | `Tab` / `Shift + Tab` |
+| Rotate optic / adjust pod focus / trim tank | Left-click (CW/+) or Right-click / `Shift + Click` (CCW/-), or Mouse Wheel |
+| Steer submarine rig in narrow trench | `W` `A` `S` `D` or `↑` / `↓` |
+| Blow / flood / auto-trim chamber ballast | `Z` / `[` / `-` (purge), `X` / `]` / `=` (flood), `B` (auto-trim) |
+| Cycle rotatable optics | `Tab` / `Shift + Tab` |
+| Cycle all rig control points | `C` / `Shift + C` |
+| Quick-select rig stations | `1` COL-A, `2` Port Ballast, `3` Stbd Ballast, `4` COL-B, `0` First Optic |
+| Operate selected component | `Q` / `E` / `←` / `→` / `Space` |
 | Toggle alignment hint | `H` or Hint button |
-| Reset current chamber | `R` or Reset button |
+| Reset current chamber & rig trim | `R` or Reset button |
 | Toggle audio | `M` or Audio button |
 | Pause / Resume | `P` or `Esc` or Pause button |

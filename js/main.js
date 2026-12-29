@@ -63,8 +63,13 @@ class NautilusCollimatorGame {
       onPointerMove: (x, y) => this.handlePointerMove(x, y),
       onPointerLeave: () => this.handlePointerLeave(),
       onPointerDown: (x, y, meta) => this.handlePointerDown(x, y, meta),
+      onWheel: (x, y, dir, meta) => this.handleWheel(x, y, dir, meta),
       onCycleSelection: (dir) => this.cycleSelection(dir),
-      onRotateSelected: (dir) => this.rotateSelected(dir),
+      onCycleControlPoint: (dir) => this.cycleControlPoint(dir),
+      onQuickSelect: (id) => this.quickSelectComponent(id),
+      onOperateSelected: (dir) => this.operateSelected(dir),
+      onAdjustBallast: (dir) => this.adjustBallast('all', dir),
+      onAutoTrimBallast: () => this.autoTrimBallast(),
       onReset: () => {
         if (this.state.phase === GAME_PHASES.PLAYING || this.state.phase === GAME_PHASES.PAUSED) {
           this.resetChamber();
@@ -124,6 +129,9 @@ class NautilusCollimatorGame {
     this.state.allLocked = false;
     this.state.lockedReceivers = 0;
     this.state.hoveredNodeId = null;
+    this.state.hoveredComponent = null;
+    this.state.controlFeedback = '';
+    this.state.controlFeedbackTimer = 0;
     this.state.resonanceFlash = 0;
     this.state.shakeIntensity = 0;
 
@@ -135,6 +143,8 @@ class NautilusCollimatorGame {
 
     this.particles.clearEffects();
     this.environment.setChamberIndex(clampedIndex);
+    this.vehicleRig.resetControls();
+    this._syncSelectedComponentState();
     this._recomputeOptics();
     this.hud.updateMetrics(this.state, true);
   }
@@ -207,11 +217,11 @@ class NautilusCollimatorGame {
     }
   }
 
-  _findRotatableAt(worldX, worldY) {
+  _findNodeAt(worldX, worldY, rotatableOnly = false) {
     let best = null;
     let bestDist = CONFIG.NODE_HIT_RADIUS;
     for (const node of this.state.nodes) {
-      if (!isRotatableNode(node)) continue;
+      if (rotatableOnly && !isRotatableNode(node)) continue;
       const d = dist(worldX, worldY, node.x, node.y);
       if (d <= bestDist) {
         bestDist = d;
@@ -221,6 +231,54 @@ class NautilusCollimatorGame {
     return best;
   }
 
+  _setFeedback(text, tone = 'info', duration = 1.45) {
+    this.state.controlFeedback = text;
+    this.state.controlFeedbackTone = tone;
+    this.state.controlFeedbackTimer = duration;
+    this.hud.updateControlBadge(this.state);
+  }
+
+  _describeNode(node) {
+    const deg = Math.round((((node.targetAngle * 180) / Math.PI) % 360 + 360) % 360);
+    switch (node.type) {
+      case 'mirror':
+        return { id: node.id, kind: 'optic', label: `Mirror ${node.id.toUpperCase()}`, detail: `${deg}°` };
+      case 'splitter':
+        return { id: node.id, kind: 'optic', label: `Splitter ${node.id.toUpperCase()}`, detail: `${deg}°` };
+      case 'emitter':
+        return { id: node.id, kind: 'optic', label: `Emitter`, detail: `${node.color} · ${deg}°` };
+      case 'filter':
+        return { id: node.id, kind: 'optic', label: `Prism`, detail: `${node.color}` };
+      case 'receiver':
+        return {
+          id: node.id,
+          kind: 'optic',
+          label: `Receiver`,
+          detail: `${node.requiredColor} · ${Math.round((node.charge || 0) * 100)}%`,
+        };
+      default:
+        return { id: node.id, kind: 'optic', label: `Blocker`, detail: 'Fixed' };
+    }
+  }
+
+  _syncSelectedComponentState() {
+    if (this.state.selectedNodeId) {
+      const node = this.state.nodes.find((n) => n.id === this.state.selectedNodeId);
+      if (node) {
+        this.state.selectedComponent = this._describeNode(node);
+        return;
+      }
+    }
+    if (this.state.selectedComponent?.id) {
+      const info = this.vehicleRig.getComponentInfo(this.state.selectedComponent.id);
+      if (info) {
+        this.state.selectedComponent = info;
+        return;
+      }
+    }
+    this.state.selectedComponent = null;
+  }
+
   handlePointerMove(worldX, worldY) {
     this.state.pointerWorld.x = worldX;
     this.state.pointerWorld.y = worldY;
@@ -228,14 +286,24 @@ class NautilusCollimatorGame {
 
     if (this.state.phase !== GAME_PHASES.PLAYING) return;
 
-    const hit = this._findRotatableAt(worldX, worldY);
-    this.state.hoveredNodeId = hit ? hit.id : null;
-    this.canvasManager.canvas.style.cursor = hit ? 'pointer' : 'default';
+    const nodeHit = this._findNodeAt(worldX, worldY, false);
+    if (nodeHit) {
+      this.state.hoveredNodeId = nodeHit.id;
+      this.state.hoveredComponent = null;
+      this.canvasManager.canvas.style.cursor = isRotatableNode(nodeHit) ? 'pointer' : 'help';
+      return;
+    }
+
+    const rigHit = this.vehicleRig.findComponentAt(worldX, worldY);
+    this.state.hoveredNodeId = null;
+    this.state.hoveredComponent = rigHit;
+    this.canvasManager.canvas.style.cursor = rigHit ? 'pointer' : 'default';
   }
 
   handlePointerLeave() {
     this.state.pointerWorld.inside = false;
     this.state.hoveredNodeId = null;
+    this.state.hoveredComponent = null;
     this.canvasManager.canvas.style.cursor = 'default';
   }
 
@@ -243,11 +311,72 @@ class NautilusCollimatorGame {
     this.sound.unlock();
     if (this.state.phase !== GAME_PHASES.PLAYING) return;
 
-    const node = this._findRotatableAt(worldX, worldY);
-    if (!node) return;
+    const node = this._findNodeAt(worldX, worldY, false);
+    if (node) {
+      this.state.selectedNodeId = node.id;
+      this.state.selectedComponent = this._describeNode(node);
+      if (isRotatableNode(node)) {
+        this._rotateNode(node, meta.ccw ? -1 : 1);
+      } else {
+        this.sound.playSelect();
+        this._syncSelectedComponentState();
+        this._setFeedback(
+          `${this.state.selectedComponent.label} · ${this.state.selectedComponent.detail}`,
+          'info',
+          1.4
+        );
+      }
+      return;
+    }
 
-    this.state.selectedNodeId = node.id;
-    this._rotateNode(node, meta.ccw ? -1 : 1);
+    const rigHit = this.vehicleRig.findComponentAt(worldX, worldY);
+    if (rigHit) {
+      this.state.selectedNodeId = null;
+      this.state.selectedComponent = this.vehicleRig.getComponentInfo(rigHit.id);
+      const dir = meta.ccw ? -1 : 1;
+      if (rigHit.kind === 'ballast') {
+        this.adjustBallast(rigHit.id, dir);
+      } else if (rigHit.kind === 'pod') {
+        this.adjustPodFocus(rigHit.id, dir);
+      }
+    }
+  }
+
+  handleWheel(worldX, worldY, dir) {
+    this.sound.unlock();
+    if (this.state.phase !== GAME_PHASES.PLAYING) return;
+
+    const node = this._findNodeAt(worldX, worldY, true);
+    if (node) {
+      this.state.selectedNodeId = node.id;
+      this._rotateNode(node, dir > 0 ? 1 : -1);
+      return;
+    }
+
+    const rigHit = this.vehicleRig.findComponentAt(worldX, worldY);
+    if (rigHit) {
+      this.state.selectedNodeId = null;
+      this.state.selectedComponent = this.vehicleRig.getComponentInfo(rigHit.id);
+      if (rigHit.kind === 'ballast') {
+        this.adjustBallast(rigHit.id, dir > 0 ? 1 : -1);
+      } else if (rigHit.kind === 'pod') {
+        this.adjustPodFocus(rigHit.id, dir > 0 ? 1 : -1);
+      }
+      return;
+    }
+
+    // Open-water scroll adjusts global ballast trim (scroll up = blow/rise, down = flood/sink)
+    this.adjustBallast('all', dir > 0 ? -1 : 1);
+  }
+
+  _getAllControlPoints() {
+    return [
+      { kind: 'pod', id: 'port-chamber' },
+      ...this.state.nodes.map((n) => ({ kind: 'node', id: n.id })),
+      { kind: 'pod', id: 'starboard-chamber' },
+      { kind: 'ballast', id: 'port-ballast' },
+      { kind: 'ballast', id: 'starboard-ballast' },
+    ];
   }
 
   cycleSelection(direction = 1) {
@@ -257,17 +386,141 @@ class NautilusCollimatorGame {
 
     const idx = rotatables.findIndex((n) => n.id === this.state.selectedNodeId);
     const nextIdx = (idx + direction + rotatables.length) % rotatables.length;
-    this.state.selectedNodeId = rotatables[nextIdx].id;
+    const node = rotatables[nextIdx];
+    this.state.selectedNodeId = node.id;
+    this.state.selectedComponent = this._describeNode(node);
+    this.sound.playSelect();
+    this._setFeedback(
+      `${this.state.selectedComponent.label} · ${this.state.selectedComponent.detail}`,
+      'info',
+      1.2
+    );
   }
 
-  rotateSelected(direction = 1) {
+  cycleControlPoint(direction = 1) {
     this.sound.unlock();
     if (this.state.phase !== GAME_PHASES.PLAYING) return;
-    const node = this.state.nodes.find(
-      (n) => n.id === this.state.selectedNodeId && isRotatableNode(n)
-    );
-    if (!node) return;
-    this._rotateNode(node, direction);
+    const points = this._getAllControlPoints();
+    if (!points.length) return;
+
+    const currentId = this.state.selectedNodeId || this.state.selectedComponent?.id;
+    const idx = points.findIndex((p) => p.id === currentId);
+    const next = points[(idx + direction + points.length) % points.length];
+    this.quickSelectComponent(next.id);
+  }
+
+  quickSelectComponent(id) {
+    this.sound.unlock();
+    if (this.state.phase !== GAME_PHASES.PLAYING) return;
+
+    if (id === 'first-optic') {
+      const first = this.state.nodes.find(isRotatableNode);
+      if (first) {
+        this.state.selectedNodeId = first.id;
+        this.state.selectedComponent = this._describeNode(first);
+        this.sound.playSelect();
+        this._setFeedback(`${this.state.selectedComponent.label} · ${this.state.selectedComponent.detail}`, 'info', 1.2);
+      }
+      return;
+    }
+
+    const node = this.state.nodes.find((n) => n.id === id);
+    if (node) {
+      this.state.selectedNodeId = node.id;
+      this.state.selectedComponent = this._describeNode(node);
+      this.sound.playSelect();
+      this._setFeedback(`${this.state.selectedComponent.label} · ${this.state.selectedComponent.detail}`, 'info', 1.2);
+      return;
+    }
+
+    const rigInfo = this.vehicleRig.getComponentInfo(id);
+    if (rigInfo) {
+      this.state.selectedNodeId = null;
+      this.state.selectedComponent = rigInfo;
+      this.sound.playSelect();
+      this._setFeedback(`${rigInfo.label} · ${rigInfo.detail}`, 'info', 1.4);
+    }
+  }
+
+  operateSelected(direction = 1) {
+    this.sound.unlock();
+    if (this.state.phase !== GAME_PHASES.PLAYING) return;
+
+    if (this.state.selectedNodeId) {
+      const node = this.state.nodes.find(
+        (n) => n.id === this.state.selectedNodeId && isRotatableNode(n)
+      );
+      if (node) {
+        this._rotateNode(node, direction);
+        return;
+      }
+      this._setFeedback('Fixed optic · Select mirror/splitter', 'warn', 1.1);
+      return;
+    }
+
+    const sel = this.state.selectedComponent;
+    if (sel?.kind === 'ballast') {
+      this.adjustBallast(sel.id, direction);
+    } else if (sel?.kind === 'pod') {
+      this.adjustPodFocus(sel.id, direction);
+    }
+  }
+
+  adjustBallast(target, direction) {
+    this.sound.unlock();
+    if (this.state.phase !== GAME_PHASES.PLAYING) return;
+
+    const result = this.vehicleRig.adjustBallast(target, direction);
+    const pct = Math.round(result.fill * 100);
+    const targetName =
+      target === 'port-ballast'
+        ? 'Port Ballast'
+        : target === 'starboard-ballast'
+          ? 'Stbd Ballast'
+          : 'Ballast';
+
+    if (result.changed) {
+      this.sound.playBallastAdjust(direction > 0);
+      this._setFeedback(
+        `${targetName} ${direction > 0 ? 'Flood' : 'Purge'} · ${pct}%`,
+        direction > 0 ? 'info' : 'lock',
+        1.25
+      );
+    } else if (result.clamped) {
+      this.sound.playWallBump();
+      this._setFeedback(`${targetName} Limit · ${pct}%`, 'warn', 1.1);
+    }
+    this._syncSelectedComponentState();
+  }
+
+  autoTrimBallast() {
+    this.sound.unlock();
+    if (this.state.phase !== GAME_PHASES.PLAYING) return;
+
+    const changed = this.vehicleRig.resetBallast();
+    if (changed) {
+      this.sound.playBallastAdjust(false);
+    } else {
+      this.sound.playSelect();
+    }
+    this._setFeedback('Ballast Auto-Trimmed', 'info', 1.3);
+    this._syncSelectedComponentState();
+  }
+
+  adjustPodFocus(podId, direction) {
+    this.sound.unlock();
+    if (this.state.phase !== GAME_PHASES.PLAYING) return;
+
+    const result = this.vehicleRig.adjustPodFocus(podId, direction);
+    if (!result) return;
+    if (result.changed) {
+      this.sound.playRotate(direction > 0);
+      this._setFeedback(`${result.label} · Focus ${result.focusPct}%`, 'info', 1.25);
+    } else {
+      this.sound.playWallBump();
+      this._setFeedback(`${result.label} Limit · ${result.focusPct}%`, 'warn', 1.1);
+    }
+    this._syncSelectedComponentState();
   }
 
   _rotateNode(node, direction) {
@@ -278,6 +531,12 @@ class NautilusCollimatorGame {
 
     this.sound.playRotate(direction > 0);
     this.particles.spawnBurst(node.x, node.y, '#f2d99b', 8, 95);
+    this.state.selectedComponent = this._describeNode(node);
+    this._setFeedback(
+      `${this.state.selectedComponent.label} · ${this.state.selectedComponent.detail}`,
+      'info',
+      1.15
+    );
     this.hud.updateMetrics(this.state);
   }
 
@@ -298,13 +557,24 @@ class NautilusCollimatorGame {
   update(dt) {
     this.state.clock += dt;
 
-    // Gentle decay of camera shake and flash
+    // Gentle decay of camera shake, flash, and control toast feedback
     this.state.shakeIntensity *= Math.pow(0.015, dt);
     this.state.resonanceFlash = Math.max(0, this.state.resonanceFlash - dt * 1.15);
+    if (this.state.controlFeedbackTimer > 0) {
+      this.state.controlFeedbackTimer = Math.max(0, this.state.controlFeedbackTimer - dt);
+    }
+
+    const moveVec =
+      this.state.phase === GAME_PHASES.PLAYING ? this.input.getMoveVector() : { x: 0, y: 0 };
 
     this.particles.update(dt, this.state.clock);
     this.environment.update(dt, this.state);
-    this.vehicleRig.update(dt, this.state);
+    const rigStatus = this.vehicleRig.update(dt, this.state, moveVec);
+
+    if (rigStatus?.bumpedWall && this.state.phase === GAME_PHASES.PLAYING) {
+      this.sound.playWallBump();
+      this._setFeedback('Trench Wall Clearance Limit', 'warn', 1.2);
+    }
 
     if (this.state.phase === GAME_PHASES.PAUSED) {
       return;
@@ -360,6 +630,7 @@ class NautilusCollimatorGame {
       this.state.lockedReceivers = lockedCount;
       this.state.allLocked =
         this.state.totalReceivers > 0 && lockedCount === this.state.totalReceivers;
+      this._syncSelectedComponentState();
 
       if (this.state.allLocked) {
         this._triggerChamberComplete();
