@@ -66,6 +66,8 @@ class NautilusCollimatorGame {
       onNext: () => this.advanceChamber(),
       onMenu: () => this.returnToMenu(),
       onToggleHelp: () => this.toggleHelp(),
+      onStabilizePressure: () => this.activatePressureStabilizer(),
+      onEmergencyCorrect: () => this.triggerEmergencyBallastCorrection(),
       onToggleHint: () => this.toggleHint(),
       onToggleAudio: () => this.toggleAudio(),
       onTogglePause: () => this.togglePause(),
@@ -734,6 +736,9 @@ class NautilusCollimatorGame {
             stbdTargetShift: 0,
             wobbleBonus: hazStep.effects.wobbleBonus * 0.35,
             divergenceBonusDeg: hazStep.effects.divergenceBonusDeg * 0.3,
+            pushX: hazStep.effects.pushX * 0.4,
+            pushY: hazStep.effects.pushY * 0.4,
+            ventBlocked: true,
           }
         : hazStep.effects;
       if (hazStep.ventTelegraphStarted) {

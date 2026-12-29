@@ -44,6 +44,8 @@ export class HudController {
     this.balanceAEl = document.getElementById('hud-balance-a');
     this.balanceBEl = document.getElementById('hud-balance-b');
 
+    this.btnStabilize = document.getElementById('btn-stabilize');
+    this.btnEmergencyTrim = document.getElementById('btn-emergency-trim');
     this.btnHelp = document.getElementById('btn-help');
     this.btnHint = document.getElementById('btn-hint');
     this.btnReset = document.getElementById('btn-reset');
@@ -94,6 +96,8 @@ export class HudController {
     document.getElementById('btn-play-again')?.addEventListener('click', () => this._cb.onStart?.(0));
     document.getElementById('btn-victory-menu')?.addEventListener('click', () => this._cb.onMenu?.());
 
+    this.btnStabilize?.addEventListener('click', () => this._cb.onStabilizePressure?.());
+    this.btnEmergencyTrim?.addEventListener('click', () => this._cb.onEmergencyCorrect?.());
     this.btnHelp?.addEventListener('click', () => this._cb.onToggleHelp?.());
     document.getElementById('btn-help-close')?.addEventListener('click', () => this._cb.onToggleHelp?.());
     this.btnHint?.addEventListener('click', () => this._cb.onToggleHint?.());
@@ -185,6 +189,8 @@ export class HudController {
       this.timeEl.textContent = formatted;
     }
 
+    this.btnStabilize?.classList.toggle('active', (state.stabilizerTimer || 0) > 0);
+    this.btnEmergencyTrim?.classList.toggle('active', (state.emergencyCharges || 0) > 0);
     this.btnHint.classList.toggle('active', state.hintActive);
     this.iconAudioOn.classList.toggle('hidden', state.audioMuted);
     this.iconAudioOff.classList.toggle('hidden', !state.audioMuted);
