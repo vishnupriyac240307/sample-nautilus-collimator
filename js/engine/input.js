@@ -181,6 +181,9 @@ export class InputController {
       case 'H':
         this._cb.onToggleHint?.();
         break;
+      case '?':
+        this._cb.onToggleHelp?.();
+        break;
       case 'm':
       case 'M':
         this._cb.onToggleAudio?.();

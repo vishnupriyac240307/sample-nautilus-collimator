@@ -76,6 +76,9 @@
       </div>
 
       <div class="hud-group hud-right">
+        <button id="btn-help" class="icon-btn" type="button" title="Help & How to Play (?)" aria-label="Help and how to play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 16h-2v-2h2v2Zm1.9-7.1-.9.9c-.7.7-1 1.2-1 2.2h-2v-.5c0-1.1.4-2.1 1.2-2.8l1.2-1.3A2 2 0 1 0 10 8H8a4 4 0 1 1 6.9 2.9Z"/></svg>
+        </button>
         <button id="btn-hint" class="icon-btn" type="button" title="Toggle optic angle hint (H)" aria-label="Toggle optic hint">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V17h5v-1c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3Zm-2 16h4v1a2 2 0 1 1-4 0v-1Z"/></svg>
         </button>
@@ -240,6 +243,24 @@
         <div class="stack-actions">
           <button id="btn-gameover-retry" class="btn btn-primary" type="button">Retry Chamber</button>
           <button id="btn-gameover-menu" class="btn btn-ghost" type="button">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Help / How to Play Overlay -->
+    <section id="overlay-help" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="panel menu-panel" style="text-align: left;">
+        <p class="eyebrow" style="text-align: center;">Instrument Manual</p>
+        <h2 id="help-title" class="panel-title" style="text-align: center;">How to Play</h2>
+        <div class="subtitle" style="max-width: 100%; margin-bottom: 14px; font-size: 0.86rem; line-height: 1.55;">
+          <p style="margin-bottom: 8px;"><strong style="color: var(--beam-cyan);">Goal:</strong> Route coherent light into every target aperture and narrow the 5-ray bundle to parallel (<code>0.0°</code>) to lock the chamber.</p>
+          <p style="margin-bottom: 8px;"><strong style="color: var(--brass-bright);">Optics:</strong> Click mirrors/splitters (or <kbd>Tab</kbd> + <kbd>Q</kbd>/<kbd>E</kbd>) to rotate. Color prisms tint passing rays to match colored apertures.</p>
+          <p style="margin-bottom: 8px;"><strong style="color: var(--beam-emerald);">Ballast Collimation:</strong> Match each tank's water level to the glowing sight-glass notch (<kbd>Z</kbd>/<kbd>X</kbd> or click/scroll tanks <strong>A</strong>/<strong>B</strong>).</p>
+          <p style="margin-bottom: 8px;"><strong style="color: #ffb16b;">Rig &amp; Hazards:</strong> Steer with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to avoid erupting vents and crushing depth floors. Over-pressure triggers an emergency purge.</p>
+          <p><strong style="color: var(--beam-gold);">Tools:</strong> <kbd>H</kbd> angle hint · <kbd>F</kbd> pressure stabilizer (6s) · <kbd>G</kbd> emergency trim (2×) · <kbd>R</kbd> instant restart · <kbd>P</kbd> pause · <kbd>M</kbd> mute.</p>
+        </div>
+        <div class="stack-actions" style="margin-top: 10px;">
+          <button id="btn-help-close" class="btn btn-primary" type="button">Close Manual</button>
         </div>
       </div>
     </section>

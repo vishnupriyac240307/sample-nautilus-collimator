@@ -65,6 +65,7 @@ class NautilusCollimatorGame {
       onReset: () => this.resetChamber(),
       onNext: () => this.advanceChamber(),
       onMenu: () => this.returnToMenu(),
+      onToggleHelp: () => this.toggleHelp(),
       onToggleHint: () => this.toggleHint(),
       onToggleAudio: () => this.toggleAudio(),
       onTogglePause: () => this.togglePause(),
@@ -93,6 +94,7 @@ class NautilusCollimatorGame {
           this.resetChamber();
         }
       },
+      onToggleHelp: () => this.toggleHelp(),
       onToggleHint: () => {
         if (this.state.phase === GAME_PHASES.PLAYING) {
           this.toggleHint();
@@ -235,6 +237,12 @@ class NautilusCollimatorGame {
     } else if (this.state.phase === GAME_PHASES.PAUSED) {
       this.setPhase(GAME_PHASES.PLAYING);
     }
+  }
+
+  toggleHelp() {
+    this.sound.unlock();
+    this._helpOpen = !this._helpOpen;
+    this.hud.setHelpOpen(this._helpOpen);
   }
 
   toggleHint() {

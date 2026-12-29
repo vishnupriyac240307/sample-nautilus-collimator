@@ -44,6 +44,7 @@ export class HudController {
     this.balanceAEl = document.getElementById('hud-balance-a');
     this.balanceBEl = document.getElementById('hud-balance-b');
 
+    this.btnHelp = document.getElementById('btn-help');
     this.btnHint = document.getElementById('btn-hint');
     this.btnReset = document.getElementById('btn-reset');
     this.btnAudio = document.getElementById('btn-audio');
@@ -55,6 +56,7 @@ export class HudController {
     this.overlayPause = document.getElementById('overlay-pause');
     this.overlayComplete = document.getElementById('overlay-level-complete');
     this.overlayGameOver = document.getElementById('overlay-game-over');
+    this.overlayHelp = document.getElementById('overlay-help');
     this.overlayVictory = document.getElementById('overlay-victory');
 
     this.chamberButtons = document.getElementById('chamber-buttons');
@@ -92,6 +94,8 @@ export class HudController {
     document.getElementById('btn-play-again')?.addEventListener('click', () => this._cb.onStart?.(0));
     document.getElementById('btn-victory-menu')?.addEventListener('click', () => this._cb.onMenu?.());
 
+    this.btnHelp?.addEventListener('click', () => this._cb.onToggleHelp?.());
+    document.getElementById('btn-help-close')?.addEventListener('click', () => this._cb.onToggleHelp?.());
     this.btnHint?.addEventListener('click', () => this._cb.onToggleHint?.());
     this.btnReset?.addEventListener('click', () => this._cb.onReset?.());
     this.btnAudio?.addEventListener('click', () => this._cb.onToggleAudio?.());
@@ -144,6 +148,7 @@ export class HudController {
   }
 
   syncPhase(phase) {
+    this.overlayHelp?.classList.add('hidden');
     const inGame =
       phase === GAME_PHASES.PLAYING ||
       phase === GAME_PHASES.COMPLETING ||
@@ -370,6 +375,10 @@ export class HudController {
       span.textContent = '★';
       this.completeStars.appendChild(span);
     }
+  }
+
+  setHelpOpen(open) {
+    this.overlayHelp?.classList.toggle('hidden', !open);
   }
 
   showVictory(progress, chamberCount) {
