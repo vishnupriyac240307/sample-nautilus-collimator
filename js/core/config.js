@@ -1,0 +1,65 @@
+/**
+ * Shared game configuration and optical constants.
+ * All chamber geometry operates in the logical WORLD space
+ * and scales cleanly onto any DPR-aware responsive canvas.
+ */
+export const CONFIG = Object.freeze({
+  WORLD_WIDTH: 1200,
+  WORLD_HEIGHT: 760,
+  CHAMBER_RADIUS: 332,
+  CHAMBER_CENTER_X: 600,
+  CHAMBER_CENTER_Y: 380,
+
+  // Main loop safety bounds
+  MAX_DELTA_SECONDS: 0.05,
+
+  // Raycaster limits
+  MAX_RAY_BOUNCES: 24,
+  MAX_RAYS: 36,
+  RAY_EPSILON: 0.75,
+  MAX_RAY_LENGTH: 1400,
+
+  // Optic interaction
+  NODE_HIT_RADIUS: 42,
+  ROTATION_SPEED: 14, // exponential smoothing factor (rad/s feel)
+  RECEIVER_CHARGE_RATE: 1.55, // fills in ~0.65s when locked
+  RECEIVER_DECAY_RATE: 2.2,
+  COMPLETE_DELAY_SECONDS: 0.9,
+
+  // Ambient FX
+  AMBIENT_PARTICLE_COUNT: 52,
+  MAX_SPARK_PARTICLES: 120,
+});
+
+export const BEAM_COLORS = Object.freeze({
+  cyan: {
+    name: 'cyan',
+    core: '#e8fffd',
+    mid: '#3ef0e4',
+    glow: 'rgba(62, 240, 228, 0.45)',
+    hex: '#3ef0e4',
+  },
+  gold: {
+    name: 'gold',
+    core: '#fff9e6',
+    mid: '#ffcb57',
+    glow: 'rgba(255, 203, 87, 0.45)',
+    hex: '#ffcb57',
+  },
+  coral: {
+    name: 'coral',
+    core: '#ffeef3',
+    mid: '#ff5e8c',
+    glow: 'rgba(255, 94, 140, 0.45)',
+    hex: '#ff5e8c',
+  },
+  emerald: {
+    name: 'emerald',
+    core: '#ebfff4',
+    mid: '#52f59f',
+    glow: 'rgba(82, 245, 159, 0.45)',
+    hex: '#52f59f',
+  },
+});
+
+export const ROMAN_NUMERALS = Object.freeze(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII']);

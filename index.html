@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Nautilus Collimator</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <canvas
+      id="game-canvas"
+      class="game-canvas"
+      aria-label="Nautilus Collimator optical chamber canvas"
+    ></canvas>
+
+    <!-- In-game HUD -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-group hud-left">
+        <div class="hud-pill chamber-badge">
+          <span class="hud-label">Chamber</span>
+          <span id="hud-chamber" class="hud-value">I / V</span>
+        </div>
+        <div class="hud-pill chamber-name-pill">
+          <span id="hud-chamber-name" class="chamber-title">Outer Shell</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-pill metrics-pill">
+          <div class="metric">
+            <span class="hud-label">Locked</span>
+            <span id="hud-receivers" class="hud-value accent-cyan">0 / 1</span>
+          </div>
+          <span class="metric-divider" aria-hidden="true"></span>
+          <div class="metric">
+            <span class="hud-label">Moves</span>
+            <span id="hud-moves" class="hud-value">0</span>
+          </div>
+          <span class="metric-divider" aria-hidden="true"></span>
+          <div class="metric">
+            <span class="hud-label">Par</span>
+            <span id="hud-par" class="hud-value accent-gold">2</span>
+          </div>
+          <span class="metric-divider" aria-hidden="true"></span>
+          <div class="metric">
+            <span class="hud-label">Time</span>
+            <span id="hud-time" class="hud-value tabular">00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <button id="btn-hint" class="icon-btn" type="button" title="Toggle optic angle hint (H)" aria-label="Toggle optic hint">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V17h5v-1c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3Zm-2 16h4v1a2 2 0 1 1-4 0v-1Z"/></svg>
+        </button>
+        <button id="btn-reset" class="icon-btn" type="button" title="Reset chamber (R)" aria-label="Reset chamber">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-4.9 6H5.05A7 7 0 1 0 12 5Z"/></svg>
+        </button>
+        <button id="btn-audio" class="icon-btn" type="button" title="Toggle audio (M)" aria-label="Toggle audio">
+          <svg id="icon-audio-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l5 4V6L7 10H3Zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1a7 7 0 0 1 0 12.8v2.1a9 9 0 0 0 0-17Z"/></svg>
+          <svg id="icon-audio-off" class="hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l5 4V6L7 10H3Zm13.6 2 2.7-2.7-1.4-1.4L15.2 10.6l-2.7-2.7-1.4 1.4L13.8 12l-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4L16.6 12Z"/></svg>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (P / Esc)" aria-label="Pause game">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6V5Zm8 0h4v14h-4V5Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom control hint bar -->
+    <footer id="controls-bar" class="controls-bar hidden">
+      <span><kbd>Click</kbd> Rotate CW</span>
+      <span><kbd>Right-Click</kbd> / <kbd>Shift+Click</kbd> CCW</span>
+      <span><kbd>Tab</kbd> Select</span>
+      <span><kbd>Q</kbd>/<kbd>E</kbd> Turn</span>
+      <span><kbd>R</kbd> Reset</span>
+      <span><kbd>P</kbd> Pause</span>
+    </footer>
+
+    <!-- Title / Menu Overlay -->
+    <section id="overlay-menu" class="overlay active" role="dialog" aria-modal="true" aria-labelledby="game-title">
+      <div class="panel menu-panel">
+        <div class="crest" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.65"/>
+            <path d="M32 32m-2 0a2 2 0 1 0 4 0a4 4 0 1 0-8 0a7 7 0 1 0 14 0a11 11 0 1 0-22 0a17 17 0 1 0 34 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="32" cy="32" r="3" fill="#3ef0e4"/>
+          </svg>
+        </div>
+        <p class="eyebrow">Abyssal Optical Instrument</p>
+        <h1 id="game-title" class="title">Nautilus<br><span>Collimator</span></h1>
+        <p class="subtitle">
+          Align brass mirrors, prism filters, and beam splitters inside the spiral shell
+          to collimate coherent light into every harmonic receiver.
+        </p>
+
+        <div class="action-row">
+          <button id="btn-start" class="btn btn-primary" type="button">Begin Calibration</button>
+        </div>
+
+        <div class="chamber-select">
+          <span class="select-label">Select Chamber</span>
+          <div id="chamber-buttons" class="chamber-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="panel compact-panel">
+        <p class="eyebrow">Calibration Halted</p>
+        <h2 id="pause-title" class="panel-title">Paused</h2>
+        <div class="stack-actions">
+          <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+          <button id="btn-pause-reset" class="btn btn-secondary" type="button">Restart Chamber</button>
+          <button id="btn-pause-menu" class="btn btn-ghost" type="button">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chamber Complete Overlay -->
+    <section id="overlay-level-complete" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+      <div class="panel compact-panel">
+        <p id="complete-eyebrow" class="eyebrow">Resonance Achieved</p>
+        <h2 id="complete-title" class="panel-title">Chamber Locked</h2>
+        <div id="complete-stars" class="stars-row" aria-label="Star rating"></div>
+        <div class="summary-grid">
+          <div class="summary-stat">
+            <span class="hud-label">Moves</span>
+            <span id="complete-moves" class="hud-value">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="hud-label">Par</span>
+            <span id="complete-par" class="hud-value accent-gold">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="hud-label">Time</span>
+            <span id="complete-time" class="hud-value tabular">00:00</span>
+          </div>
+        </div>
+        <div class="stack-actions">
+          <button id="btn-next" class="btn btn-primary" type="button">Next Chamber</button>
+          <button id="btn-replay" class="btn btn-secondary" type="button">Replay Chamber</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Campaign Victory Overlay -->
+    <section id="overlay-victory" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <div class="panel menu-panel">
+        <p class="eyebrow">Full Harmonic Alignment</p>
+        <h2 id="victory-title" class="panel-title victory-title">Nautilus Awakened</h2>
+        <p class="subtitle">
+          Every chamber in the spiral collimator now sings in phase.
+        </p>
+        <div class="summary-grid victory-stats">
+          <div class="summary-stat">
+            <span class="hud-label">Stars</span>
+            <span id="victory-stars" class="hud-value accent-gold">15 / 15</span>
+          </div>
+          <div class="summary-stat">
+            <span class="hud-label">Moves</span>
+            <span id="victory-moves" class="hud-value">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="hud-label">Time</span>
+            <span id="victory-time" class="hud-value tabular">00:00</span>
+          </div>
+        </div>
+        <div class="stack-actions">
+          <button id="btn-play-again" class="btn btn-primary" type="button">Calibrate Again</button>
+          <button id="btn-victory-menu" class="btn btn-ghost" type="button">Chamber Select</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

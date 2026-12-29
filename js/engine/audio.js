@@ -1,0 +1,135 @@
+/**
+ * Procedural Web Audio synthesizer for Nautilus Collimator.
+ * Requires zero external audio assets and unlocks cleanly on first interaction.
+ */
+export class SoundEngine {
+  constructor() {
+    this._ctx = null;
+    this.muted = false;
+  }
+
+  unlock() {
+    if (!this._ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this._ctx = new AudioCtx();
+    }
+    if (this._ctx.state === 'suspended') {
+      this._ctx.resume().catch(() => {});
+    }
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+  }
+
+  /**
+   * Tactile brass detent click when rotating an optic node.
+   */
+  playRotate(clockwise = true) {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+
+    const osc = this._ctx.createOscillator();
+    const gain = this._ctx.createGain();
+    osc.type = 'triangle';
+    const startFreq = clockwise ? 460 : 410;
+    const endFreq = clockwise ? 620 : 310;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.055);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.09, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+    osc.connect(gain);
+    gain.connect(this._ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  /**
+   * Soft shimmering chime when a receiver locks onto a matching beam.
+   */
+  playReceiverLock(index = 0) {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 987.77]; // C5, E5, G5, B5
+    const freq = notes[index % notes.length];
+
+    const osc = this._ctx.createOscillator();
+    const overtone = this._ctx.createOscillator();
+    const gain = this._ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    overtone.type = 'triangle';
+    overtone.frequency.setValueAtTime(freq * 2, now);
+
+    const overtoneGain = this._ctx.createGain();
+    overtoneGain.gain.setValueAtTime(0.22, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+    osc.connect(gain);
+    overtone.connect(overtoneGain);
+    overtoneGain.connect(gain);
+    gain.connect(this._ctx.destination);
+
+    osc.start(now);
+    overtone.start(now);
+    osc.stop(now + 0.6);
+    overtone.stop(now + 0.6);
+  }
+
+  /**
+   * Warm harmonic chord when the entire chamber achieves resonance.
+   */
+  playChamberComplete() {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+    const chord = [261.63, 329.63, 392.0, 523.25, 659.25];
+
+    chord.forEach((freq, i) => {
+      const start = now + i * 0.065;
+      const osc = this._ctx.createOscillator();
+      const gain = this._ctx.createGain();
+
+      osc.type = i < 2 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.085, start + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 1.1);
+
+      osc.connect(gain);
+      gain.connect(this._ctx.destination);
+
+      osc.start(start);
+      osc.stop(start + 1.15);
+    });
+  }
+
+  /**
+   * Subtle reset whoosh.
+   */
+  playReset() {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+    const osc = this._ctx.createOscillator();
+    const gain = this._ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(170, now + 0.14);
+
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+    osc.connect(gain);
+    gain.connect(this._ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+}
