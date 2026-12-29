@@ -4,8 +4,10 @@ import {
   GAME_PHASES,
   computeStars,
   createInitialState,
+  isLevelUnlocked,
   loadProgress,
   saveProgress,
+  unlockNextLevel,
 } from './core/state.js';
 import { SoundEngine } from './engine/audio.js';
 import { BeamParticleSystem } from './engine/beamParticles.js';
@@ -176,6 +178,10 @@ class NautilusCollimatorGame {
   }
 
   startGame(chamberIndex = 0) {
+    if (!isLevelUnlocked(this.state.progress, chamberIndex)) {
+      this._setFeedback('Complete previous chamber to unlock', 'warn', 1.6);
+      return;
+    }
     this.sound.unlock();
     this._loadChamber(chamberIndex);
     this.setPhase(GAME_PHASES.PLAYING);
@@ -815,6 +821,7 @@ class NautilusCollimatorGame {
     if (p.bestTimes[index] === null || time < p.bestTimes[index]) {
       p.bestTimes[index] = time;
     }
+    unlockNextLevel(p, index, CHAMBERS.length);
     saveProgress(p);
   }
 

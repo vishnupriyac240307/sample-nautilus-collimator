@@ -140,10 +140,37 @@ export function createInitialState(chamberCount) {
 
 function createEmptyProgress(count) {
   return {
+    unlockedIndex: 0, // Level 1 (index 0) is always unlocked
     bestStars: Array(count).fill(0),
     bestMoves: Array(count).fill(null),
     bestTimes: Array(count).fill(null),
   };
+}
+
+export function isLevelUnlocked(progress, index) {
+  if (index <= 0) return true;
+  if (!progress) return false;
+  if (typeof progress.unlockedIndex === 'number' && index <= progress.unlockedIndex) {
+    return true;
+  }
+  return (progress.bestStars?.[index - 1] || 0) > 0;
+}
+
+export function getHighestUnlockedIndex(progress, count) {
+  let highest = 0;
+  for (let i = 1; i < count; i++) {
+    if (isLevelUnlocked(progress, i)) highest = i;
+    else break;
+  }
+  return highest;
+}
+
+export function unlockNextLevel(progress, completedIndex, count) {
+  const next = Math.min(count - 1, completedIndex + 1);
+  if (typeof progress.unlockedIndex !== 'number' || next > progress.unlockedIndex) {
+    progress.unlockedIndex = next;
+  }
+  return progress.unlockedIndex;
 }
 
 export function loadProgress(count, storageKey = 'nautilus_collimator_progress_v1') {
@@ -160,7 +187,17 @@ export function loadProgress(count, storageKey = 'nautilus_collimator_progress_v
       const value = parsed.bestTimes?.[i];
       return typeof value === 'number' ? value : null;
     });
-    return { bestStars, bestMoves, bestTimes };
+    // Derive highest unlocked sequentially from completions + persisted unlockedIndex
+    let derivedUnlocked = 0;
+    for (let i = 1; i < count; i++) {
+      if (bestStars[i - 1] > 0) derivedUnlocked = i;
+      else break;
+    }
+    const storedUnlocked = Number.isFinite(Number(parsed.unlockedIndex))
+      ? Math.max(0, Math.min(count - 1, Math.floor(Number(parsed.unlockedIndex))))
+      : 0;
+    const unlockedIndex = Math.max(derivedUnlocked, storedUnlocked);
+    return { unlockedIndex, bestStars, bestMoves, bestTimes };
   } catch {
     return createEmptyProgress(count);
   }

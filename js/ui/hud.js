@@ -1,5 +1,5 @@
 import { ROMAN_NUMERALS } from '../core/config.js';
-import { GAME_PHASES } from '../core/state.js';
+import { GAME_PHASES, isLevelUnlocked } from '../core/state.js';
 
 /**
  * Controls DOM overlays, HUD metrics, buttons, and chamber selection chips.
@@ -94,28 +94,44 @@ export class HudController {
   renderChamberSelect(chambers, progress) {
     this.chamberButtons.innerHTML = '';
     chambers.forEach((chamber, index) => {
+      const unlocked = isLevelUnlocked(progress, index);
+      const earned = progress.bestStars[index] || 0;
+      const completed = earned > 0;
+
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'chamber-chip';
-      btn.title = chamber.name;
+      btn.className = 'chamber-chip' + (unlocked ? '' : ' locked') + (completed ? ' completed' : '');
+      btn.disabled = !unlocked;
+      btn.setAttribute('aria-disabled', String(!unlocked));
+      btn.title = unlocked
+        ? `${chamber.name}${completed ? ' (Completed)' : ''}`
+        : `Locked — complete Chamber ${ROMAN_NUMERALS[index - 1] || index} first`;
 
       const roman = document.createElement('span');
       roman.className = 'roman';
-      roman.textContent = ROMAN_NUMERALS[index] || String(index + 1);
+      roman.textContent = unlocked ? (ROMAN_NUMERALS[index] || String(index + 1)) : '🔒';
 
       const starsWrap = document.createElement('span');
       starsWrap.className = 'mini-stars';
-      const earned = progress.bestStars[index] || 0;
-      for (let s = 0; s < 3; s++) {
-        const star = document.createElement('span');
-        star.textContent = '★';
-        if (s >= earned) star.className = 'empty';
-        starsWrap.appendChild(star);
+      if (unlocked) {
+        for (let s = 0; s < 3; s++) {
+          const star = document.createElement('span');
+          star.textContent = '★';
+          if (s >= earned) star.className = 'empty';
+          starsWrap.appendChild(star);
+        }
+      } else {
+        const lockText = document.createElement('span');
+        lockText.className = 'empty';
+        lockText.textContent = ROMAN_NUMERALS[index] || String(index + 1);
+        starsWrap.appendChild(lockText);
       }
 
       btn.appendChild(roman);
       btn.appendChild(starsWrap);
-      btn.addEventListener('click', () => this._cb.onSelectChamber?.(index));
+      if (unlocked) {
+        btn.addEventListener('click', () => this._cb.onSelectChamber?.(index));
+      }
       this.chamberButtons.appendChild(btn);
     });
   }
