@@ -13,6 +13,9 @@ export class HudController {
     this.selectedBadgeEl = document.getElementById('hud-selected');
     this.hazardBannerEl = document.getElementById('hud-hazard');
     this.hazardTextEl = document.getElementById('hud-hazard-text');
+    this.tutorialEl = document.getElementById('hud-tutorial');
+    this.tutorialStepEl = document.getElementById('hud-tutorial-step');
+    this.tutorialTextEl = document.getElementById('hud-tutorial-text');
     this.telemetry = document.getElementById('telemetry');
 
     this.depthEl = document.getElementById('hud-depth');
@@ -128,6 +131,7 @@ export class HudController {
     this.controlsBar.classList.toggle('hidden', phase !== GAME_PHASES.PLAYING);
     if (phase !== GAME_PHASES.PLAYING) {
       this.hazardBannerEl?.classList.add('hidden');
+      this.tutorialEl?.classList.add('hidden');
     }
 
     this.overlayMenu.classList.toggle('hidden', phase !== GAME_PHASES.MENU);
@@ -159,8 +163,34 @@ export class HudController {
     this.updateControlBadge(state);
     this.updateCollimationReadout(state.collimation, state.beamMetrics);
     this.updateHazardDisplay(state.hazards, state.phase === GAME_PHASES.PLAYING);
+    this.updateTutorialHint(state);
     this.updateHullReadout(state.hullIntegrity);
     this.updateTelemetry(state.environment, state.clock, forceTelemetry);
+  }
+
+  updateTutorialHint(state) {
+    if (!this.tutorialEl || !this.tutorialStepEl || !this.tutorialTextEl) return;
+    const show = Boolean(
+      state.phase === GAME_PHASES.PLAYING && state.chamberIndex === 0 && !state.allLocked
+    );
+    this.tutorialEl.classList.toggle('hidden', !show);
+    if (!show) return;
+
+    const r1 = state.apertureReports?.r1;
+    const axisHit = Boolean(r1?.axisHit);
+    const col = state.collimation || {};
+    const aligned = Boolean(r1?.status === 'aligned' && col.canLock);
+
+    if (!axisHit) {
+      this.tutorialStepEl.textContent = 'Step 1/3';
+      this.tutorialTextEl.textContent = 'Click both mirrors (or Tab + Q/E) to aim the beam at the aperture';
+    } else if (!aligned) {
+      this.tutorialStepEl.textContent = 'Step 2/3';
+      this.tutorialTextEl.textContent = 'Flood ballast (X or click tanks A/B) to match the notch & narrow rays';
+    } else {
+      this.tutorialStepEl.textContent = 'Step 3/3';
+      this.tutorialTextEl.textContent = 'Parallel rays aligned (5/5) — holding lock to complete calibration!';
+    }
   }
 
   updateHullReadout(integrity = 100) {

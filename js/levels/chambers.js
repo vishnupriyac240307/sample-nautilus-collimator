@@ -8,10 +8,11 @@
  */
 export const CHAMBERS = [
   {
-    id: 'outer-shell',
-    name: 'Outer Shell',
+    id: 'trench-calibration',
+    name: 'Trench Calibration',
     par: 2,
-    collimation: { targetPortFill: 0.44, targetStbdFill: 0.44, tolerance: 0.24 },
+    isTutorial: true,
+    collimation: { targetPortFill: 0.56, targetStbdFill: 0.56, tolerance: 0.22 },
     nodes: [
       { id: 'e1', type: 'emitter', x: 420, y: 480, angle: 0, color: 'cyan' },
       { id: 'm1', type: 'mirror', x: 720, y: 480, startAngle: 90, solvedAngle: 135, stepDeg: 45 },

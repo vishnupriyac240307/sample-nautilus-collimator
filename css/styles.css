@@ -444,6 +444,41 @@ body {
   line-height: 1.25;
 }
 
+/* Level 1 non-blocking guided calibration pill */
+.tutorial-pill {
+  position: absolute;
+  bottom: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  border-radius: var(--radius-pill);
+  background: rgba(6, 22, 35, 0.88);
+  border: 1px solid rgba(62, 240, 228, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-size: 0.78rem;
+  color: var(--text-primary);
+  pointer-events: none;
+  z-index: 11;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  white-space: nowrap;
+}
+
+.tutorial-step {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #03131b;
+  background: var(--beam-cyan);
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+}
+
 /* Bottom controls bar */
 .controls-bar {
   position: absolute;
