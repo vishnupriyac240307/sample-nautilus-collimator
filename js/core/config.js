@@ -29,6 +29,18 @@ export const CONFIG = Object.freeze({
   // Ambient FX
   AMBIENT_PARTICLE_COUNT: 52,
   MAX_SPARK_PARTICLES: 120,
+
+  // Abyssal trench environment & thermal cycle
+  ENVIRONMENT: Object.freeze({
+    THERMAL_CYCLE_SECONDS: 34,
+    TEMP_MIN_C: 1.8,
+    TEMP_MAX_C: 14.2,
+    CHAMBER_DEPTHS_METERS: Object.freeze([3200, 4100, 5000, 5900, 6800]),
+    MARINE_SNOW_COUNT: 72,
+    MAX_PLUME_PARTICLES: 46,
+    MAX_EMBER_PARTICLES: 34,
+    MAX_BUBBLE_PARTICLES: 28,
+  }),
 });
 
 export const BEAM_COLORS = Object.freeze({

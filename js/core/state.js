@@ -43,6 +43,21 @@ export function createInitialState(chamberCount) {
     shakeIntensity: 0,
     resonanceFlash: 0,
 
+    // Live abyssal trench telemetry (driven by AbyssalEnvironment)
+    environment: {
+      cyclePhase: 0.14,
+      heat: 0,
+      ventActivity: 0.32,
+      depthMeters: 3200,
+      pressureMPa: 32.3,
+      pressureBar: 323,
+      pressureNorm: 0.15,
+      tempC: 2.1,
+      tempNorm: 0.02,
+      thermalPhase: 'Frigid Drift',
+      thermalPhaseKey: 'cold',
+    },
+
     // Campaign progression (persisted in memory + localStorage if available)
     progress: createEmptyProgress(chamberCount),
 
