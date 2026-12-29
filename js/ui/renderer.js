@@ -604,6 +604,44 @@ export class GameRenderer {
       ctx.fillRect(0, h * 0.74, w, h * 0.26);
     }
 
+    // Subtle rising thermal distortion shimmer bands during high heat / vent eruptions
+    if (heat > 0.45 || state.hazards?.ventPhase === 'erupting') {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 210, 150, ${0.06 + heat * 0.06})`;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const yBase = ((h - ((state.clock * 38 + i * (h * 0.25)) % h)) + h) % h;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 64) {
+          const wy = yBase + Math.sin(x * 0.014 + state.clock * 3.6 + i * 1.4) * 5;
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Pulsing pressure / critical hull warning perimeter animation
+    const exposure = clamp(state.pressureExposure ?? 0, 0, 1);
+    const hullLow = clamp((45 - (state.hullIntegrity ?? 100)) / 45, 0, 1);
+    const dangerLevel = Math.max(exposure > 0.35 ? (exposure - 0.35) / 0.65 : 0, hullLow);
+    if (dangerLevel > 0.05) {
+      const pulse = 0.55 + 0.45 * Math.sin(state.clock * 7.5);
+      const warnGrad = ctx.createRadialGradient(
+        w * 0.5,
+        h * 0.5,
+        Math.min(w, h) * 0.34,
+        w * 0.5,
+        h * 0.5,
+        Math.max(w, h) * 0.66
+      );
+      warnGrad.addColorStop(0, 'rgba(255, 76, 54, 0)');
+      warnGrad.addColorStop(1, `rgba(255, 76, 54, ${dangerLevel * 0.28 * pulse})`);
+      ctx.fillStyle = warnGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     // Subtle narrow-trench boundary warning glow when rig contacts hull clearance limit
     const clampFlags = state.trenchClamp;
     if (clampFlags) {
