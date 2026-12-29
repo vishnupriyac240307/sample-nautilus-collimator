@@ -29,7 +29,17 @@ export function createInitialState(chamberCount) {
     // Live optical entities & raycast results
     nodes: [],
     rays: [],
+    bundleRays: [],
     hitPoints: [],
+    apertureReports: {},
+    beamMetrics: {
+      divergenceDeg: 0,
+      parallelism: 1,
+      capturedRays: 0,
+      expectedRays: 5,
+      alignedApertures: 0,
+      totalApertures: 0,
+    },
     lockedReceivers: 0,
     totalReceivers: 0,
     allLocked: false,

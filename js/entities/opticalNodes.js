@@ -1,3 +1,4 @@
+import { CONFIG } from '../core/config.js';
 import { degToRad } from '../engine/math.js';
 
 /**
@@ -23,6 +24,10 @@ export function instantiateChamberNodes(definitions) {
       requiredColor: def.requiredColor ?? 'any',
       halfLength: def.halfLength ?? 34,
       radius: def.radius ?? getDefaultRadius(def.type),
+      apertureRadius:
+        def.type === 'receiver'
+          ? def.apertureRadius ?? CONFIG.COLLIMATION.APERTURE_RADIUS_PX
+          : undefined,
 
       // Live visual feedback state
       charge: 0,

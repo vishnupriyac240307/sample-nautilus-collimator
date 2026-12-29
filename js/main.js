@@ -8,6 +8,7 @@ import {
   saveProgress,
 } from './core/state.js';
 import { SoundEngine } from './engine/audio.js';
+import { BeamParticleSystem } from './engine/beamParticles.js';
 import { CanvasManager } from './engine/canvas.js';
 import { computeBeamCollimation } from './engine/collimator.js';
 import { AbyssalEnvironment } from './engine/environment.js';
@@ -39,12 +40,14 @@ class NautilusCollimatorGame {
     this.canvasManager = new CanvasManager(canvas);
     this.environment = new AbyssalEnvironment();
     this.particles = new ParticleSystem();
+    this.beamParticles = new BeamParticleSystem();
     this.vehicleRig = new NautilusVehicleRig();
     this.renderer = new GameRenderer(
       this.canvasManager,
       this.particles,
       this.environment,
-      this.vehicleRig
+      this.vehicleRig,
+      this.beamParticles
     );
     this.sound = new SoundEngine();
 
@@ -149,6 +152,7 @@ class NautilusCollimatorGame {
     this.state.selectedNodeId = firstRotatable ? firstRotatable.id : null;
 
     this.particles.clearEffects();
+    this.beamParticles.clear();
     this.environment.setChamberIndex(clampedIndex);
     this.vehicleRig.resetControls();
     this._updateCollimationState();
@@ -257,13 +261,16 @@ class NautilusCollimatorGame {
         return { id: node.id, kind: 'optic', label: `Emitter`, detail: `${node.color} · ${deg}°` };
       case 'filter':
         return { id: node.id, kind: 'optic', label: `Prism`, detail: `${node.color}` };
-      case 'receiver':
+      case 'receiver': {
+        const rep = this.state.apertureReports?.[node.id];
+        const cap = rep ? `${rep.raysEntering}/${rep.totalRays}` : '0/5';
         return {
           id: node.id,
           kind: 'optic',
           label: `Receiver`,
-          detail: `${node.requiredColor} · ${Math.round((node.charge || 0) * 100)}%`,
+          detail: `${node.requiredColor} · ${cap} · ${Math.round((node.charge || 0) * 100)}%`,
         };
+      }
       default:
         return { id: node.id, kind: 'optic', label: `Blocker`, detail: 'Fixed' };
     }
@@ -585,9 +592,15 @@ class NautilusCollimatorGame {
   }
 
   _recomputeOptics() {
-    const result = traceOpticalSystem(this.state.nodes);
+    const result = traceOpticalSystem(this.state.nodes, {
+      collimation: this.state.collimation,
+    });
     this.state.rays = result.rays;
+    this.state.sideRays = result.sideRays;
+    this.state.bundleRays = result.bundleRays;
     this.state.hitPoints = result.hitPoints;
+    this.state.apertureReports = result.apertureReports;
+    this.state.beamMetrics = result.beamMetrics;
 
     for (const node of this.state.nodes) {
       node.isActive = result.activeNodeIds.has(node.id);
@@ -639,8 +652,9 @@ class NautilusCollimatorGame {
       }
     }
 
-    // Re-trace coherent beams after smooth motion
+    // Re-trace coherent multi-ray beam bundle after smooth motion
     this._recomputeOptics();
+    this.beamParticles.update(dt, this.state.bundleRays, this.state.collimation);
 
     if (this.state.phase === GAME_PHASES.PLAYING) {
       this.state.elapsedTime += dt;

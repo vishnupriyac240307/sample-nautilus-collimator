@@ -31,6 +31,7 @@ export class HudController {
     this.parEl = document.getElementById('hud-par');
     this.timeEl = document.getElementById('hud-time');
     this.beamWidthEl = document.getElementById('hud-beam-width');
+    this.apertureEl = document.getElementById('hud-aperture');
     this.balanceAEl = document.getElementById('hud-balance-a');
     this.balanceBEl = document.getElementById('hud-balance-b');
 
@@ -148,14 +149,24 @@ export class HudController {
     this.iconAudioOff.classList.toggle('hidden', !state.audioMuted);
 
     this.updateControlBadge(state);
-    this.updateCollimationReadout(state.collimation);
+    this.updateCollimationReadout(state.collimation, state.beamMetrics);
     this.updateTelemetry(state.environment, state.clock, forceTelemetry);
   }
 
-  updateCollimationReadout(col) {
+  updateCollimationReadout(col, beamMetrics = null) {
     if (!col || !this.beamWidthEl) return;
     this.beamWidthEl.textContent = `${col.beamWidthPx.toFixed(1)} px`;
     this.beamWidthEl.dataset.state = col.beamState || 'converging';
+
+    if (this.apertureEl && beamMetrics) {
+      const cap = beamMetrics.capturedRays ?? 0;
+      const exp = beamMetrics.expectedRays ?? 5;
+      const div = (beamMetrics.divergenceDeg ?? 0).toFixed(1);
+      this.apertureEl.textContent = `${cap}/${exp} · ${div}°`;
+      this.apertureEl.classList.toggle('accent-cyan', cap < exp);
+      this.apertureEl.style.color =
+        cap >= exp && exp > 0 ? 'var(--beam-emerald)' : beamMetrics.divergenceDeg > 3.5 ? '#ffb16b' : '';
+    }
 
     const fmt = (label, pState) =>
       `${label} ${pState === 'optimal' ? '●' : pState === 'over' ? '▼' : '▲'}`;

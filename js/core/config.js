@@ -68,6 +68,21 @@ export const CONFIG = Object.freeze({
     LOCK_QUALITY_THRESHOLD: 0.62,
     CHAMBER_OPTIMAL_BAND: 0.08,
     DEFOCUSED_CHARGE_CAP: 0.68,
+    // Multi-ray parallel bundle parameters
+    BUNDLE_RAY_COUNT: 5,
+    MAX_DIVERGENCE_DEG: 7.5, // full half-angle fan when completely defocused
+    PARALLEL_OFFSET_PX: 5.5, // tight parallel spacing when razor-collimated
+    SCATTER_OFFSET_PX: 11.5, // wider launch offset when defocused
+    APERTURE_RADIUS_PX: 15,  // target receiver collimator slit radius
+  }),
+
+  // Traveling directional beam photon particles
+  BEAM_PARTICLES: Object.freeze({
+    MAX_COUNT: 96,
+    BASE_SPEED: 220,
+    FOCUS_SPEED_BONUS: 150,
+    BASE_SPAWN_RATE: 24,
+    MAX_SPAWN_RATE: 56,
   }),
 });
 

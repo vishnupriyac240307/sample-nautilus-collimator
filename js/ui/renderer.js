@@ -8,11 +8,12 @@ import { clamp } from '../engine/math.js';
  * particle FX, and diegetic interaction reticles.
  */
 export class GameRenderer {
-  constructor(canvasManager, particles, environment = null, vehicleRig = null) {
+  constructor(canvasManager, particles, environment = null, vehicleRig = null, beamParticles = null) {
     this._cm = canvasManager;
     this._particles = particles;
     this._env = environment;
     this._rig = vehicleRig;
+    this._beamParticles = beamParticles;
     this._spiralPoints = this._precomputeSpiral();
   }
 
@@ -66,6 +67,9 @@ export class GameRenderer {
       this._drawVehicleRigFront(ctx, state);
     }
     this._drawBeams(ctx, state);
+    if (this._beamParticles) {
+      this._drawBeamParticles(ctx);
+    }
     this._drawHitPoints(ctx, state);
     this._drawNodes(ctx, state);
     this._drawEffects(ctx);
@@ -1461,7 +1465,7 @@ export class GameRenderer {
   }
 
   _drawBeams(ctx, state) {
-    if (!state.rays.length) return;
+    if (!state.rays.length && (!state.sideRays || !state.sideRays.length)) return;
 
     const col = state.collimation || {};
     const quality = clamp(col.quality ?? 0.85, 0, 1);
@@ -1475,6 +1479,30 @@ export class GameRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
+
+    // Parallel / diverging outer bundle ray trajectories (visually converge as ballast aligns!)
+    if (state.sideRays && state.sideRays.length > 0) {
+      for (const sr of state.sideRays) {
+        const palette = BEAM_COLORS[sr.color] || BEAM_COLORS.cyan;
+        const outer = Math.abs(sr.spreadNorm || 0) > 0.7;
+        const alpha = isCollimated
+          ? outer ? 0.34 : 0.48
+          : outer ? 0.24 : 0.34;
+        ctx.strokeStyle = palette.mid;
+        ctx.lineWidth = outer ? 1.25 : 1.7;
+        ctx.globalAlpha = alpha;
+        if (!isCollimated && outer) {
+          ctx.setLineDash([8, 6]);
+        } else {
+          ctx.setLineDash([]);
+        }
+        ctx.beginPath();
+        ctx.moveTo(sr.x1, sr.y1);
+        ctx.lineTo(sr.x2, sr.y2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
 
     const pulseSpeed = 210 + quality * 110;
 
@@ -1556,6 +1584,41 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _drawBeamParticles(ctx) {
+    const list = this._beamParticles?.particles;
+    if (!list || !list.length) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+
+    for (const p of list) {
+      const t = p.dist / Math.max(1, p.length);
+      const fade = Math.sin(clamp(t, 0, 1) * Math.PI);
+      const tailLen = Math.min(p.tail, p.dist);
+      const tx = p.x - p.dx * tailLen;
+      const ty = p.y - p.dy * tailLen;
+
+      // Velocity streak along ray trajectory
+      ctx.strokeStyle = p.glow;
+      ctx.lineWidth = p.isAxis ? 2.4 : 1.5;
+      ctx.globalAlpha = fade * (p.isAxis ? 0.72 : 0.48);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      // Bright traveling photon head
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = fade * (p.isAxis ? 0.96 : 0.74);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   _drawHitPoints(ctx, state) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1570,14 +1633,20 @@ export class GameRenderer {
             ? 12 * pulse
             : hit.kind === 'mismatch'
               ? 13 * pulse
-              : 9;
+              : hit.kind === 'clip'
+                ? 8.5 * pulse
+                : 9;
 
       const grad = ctx.createRadialGradient(hit.x, hit.y, 1, hit.x, hit.y, r);
-      grad.addColorStop(0, hit.kind === 'mismatch' ? '#ffffff' : palette.core);
-      grad.addColorStop(0.45, palette.mid);
+      grad.addColorStop(
+        0,
+        hit.kind === 'mismatch' ? '#ffffff' : hit.kind === 'clip' ? '#ffd480' : palette.core
+      );
+      grad.addColorStop(0.45, hit.kind === 'clip' ? '#ff8b4a' : palette.mid);
       grad.addColorStop(1, 'rgba(0,0,0,0)');
 
-      ctx.globalAlpha = hit.kind === 'absorb' || hit.kind === 'wall' ? 0.55 : 0.9;
+      ctx.globalAlpha =
+        hit.kind === 'absorb' || hit.kind === 'wall' ? 0.55 : hit.kind === 'clip' ? 0.72 : 0.9;
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(hit.x, hit.y, r, 0, Math.PI * 2);
@@ -1615,7 +1684,7 @@ export class GameRenderer {
           this._drawFilter(ctx, node, state.clock);
           break;
         case 'receiver':
-          this._drawReceiver(ctx, node, state.clock);
+          this._drawReceiver(ctx, node, state.clock, state.apertureReports?.[node.id] || null);
           break;
         case 'blocker':
           this._drawBlocker(ctx, node);
@@ -1881,11 +1950,12 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawReceiver(ctx, node, clock) {
+  _drawReceiver(ctx, node, clock, report = null) {
     const colorKey = node.requiredColor === 'any' ? 'cyan' : node.requiredColor;
     const palette = BEAM_COLORS[colorKey] || BEAM_COLORS.cyan;
     const charge = clamp(node.charge, 0, 1);
     const locked = charge >= 0.99;
+    const apR = node.apertureRadius ?? CONFIG.COLLIMATION.APERTURE_RADIUS_PX;
 
     ctx.save();
     ctx.translate(node.x, node.y);
@@ -1952,6 +2022,20 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
+    // Center target aperture collimator slit ring + iris jaws
+    ctx.strokeStyle =
+      report?.status === 'aligned' || locked
+        ? '#52f59f'
+        : report?.status === 'clipped' || report?.status === 'partial'
+          ? '#ffad5e'
+          : 'rgba(212, 171, 95, 0.52)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(0, 0, apR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
     // Center star/cross reticle
     ctx.strokeStyle = locked ? palette.mid : palette.core;
     ctx.globalAlpha = locked ? 1 : 0.6;
@@ -1963,6 +2047,22 @@ export class GameRenderer {
     ctx.moveTo(0, -arm);
     ctx.lineTo(0, arm);
     ctx.stroke();
+
+    // Compact aperture capture pip badge when beam interacts with this receiver
+    if (report && (report.raysEntering > 0 || report.raysClipped > 0)) {
+      ctx.globalAlpha = 0.95;
+      ctx.font = '700 8.5px "Cascadia Mono", ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = `${report.raysEntering}/${report.totalRays}`;
+      ctx.fillStyle =
+        report.status === 'aligned'
+          ? '#52f59f'
+          : report.status === 'partial'
+            ? '#ffe082'
+            : '#ff9c54';
+      ctx.fillText(label, 0, node.radius + 16);
+    }
 
     ctx.restore();
   }

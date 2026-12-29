@@ -35,6 +35,7 @@ sample-nautilus-collimator/
     │   ├── math.js             # Vector math, ray-segment & ray-circle intersections
     │   ├── canvas.js           # Responsive DPR-aware Canvas manager & transforms
     │   ├── collimator.js       # Dual-chamber ballast pressure & beam-width physics
+    │   ├── beamParticles.js    # Directional photon trajectories along ray segments
     │   ├── environment.js      # Abyssal trench depth, pressure, vents & thermal cycle
     │   ├── raycaster.js        # Optical tracer (reflection, splitters, filters, blockers)
     │   ├── audio.js            # Procedural Web Audio synthesizer (no external assets)
