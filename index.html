@@ -69,6 +69,41 @@
       </div>
     </header>
 
+    <!-- Abyssal telemetry: hydrostatic pressure & ambient thermal cycle -->
+    <aside id="telemetry" class="telemetry hidden" aria-label="Abyssal trench telemetry">
+      <div class="telemetry-card telemetry-pressure" data-phase="nominal">
+        <div class="telemetry-header">
+          <span class="hud-label">Pressure</span>
+          <span id="hud-depth" class="telemetry-sub tabular">3200 m</span>
+        </div>
+        <div class="gauge-track gauge-pressure" aria-hidden="true">
+          <div id="gauge-pressure-fill" class="gauge-fill gauge-fill-pressure"></div>
+          <span class="gauge-ticks"></span>
+        </div>
+        <div class="telemetry-readout">
+          <span id="hud-pressure" class="hud-value tabular accent-cyan">32.3</span>
+          <span class="telemetry-unit">MPa</span>
+        </div>
+        <span id="hud-pressure-bar" class="telemetry-phase tabular">323 bar</span>
+      </div>
+
+      <div class="telemetry-card telemetry-thermal" data-phase="cold">
+        <div class="telemetry-header">
+          <span class="hud-label">Temp</span>
+          <span id="hud-vent-state" class="telemetry-sub">Vents</span>
+        </div>
+        <div class="gauge-track gauge-thermal" aria-hidden="true">
+          <div id="gauge-temp-fill" class="gauge-fill gauge-fill-thermal"></div>
+          <span class="gauge-ticks"></span>
+        </div>
+        <div class="telemetry-readout">
+          <span id="hud-temp" class="hud-value tabular accent-temp">2.1</span>
+          <span class="telemetry-unit">°C</span>
+        </div>
+        <span id="hud-thermal-phase" class="telemetry-phase">Frigid Drift</span>
+      </div>
+    </aside>
+
     <!-- Bottom control hint bar -->
     <footer id="controls-bar" class="controls-bar hidden">
       <span><kbd>Click</kbd> Rotate CW</span>

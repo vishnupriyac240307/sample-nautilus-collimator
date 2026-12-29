@@ -150,6 +150,149 @@ body {
   box-shadow: 0 0 18px rgba(255, 203, 87, 0.35), var(--shadow-pill);
 }
 
+/* Abyssal telemetry gauges (pressure & ambient temperature) */
+.telemetry {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.telemetry-card {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 94px;
+  padding: 12px 10px;
+  border-radius: var(--radius-md);
+  background: rgba(6, 19, 30, 0.72);
+  border: 1px solid var(--brass-border);
+  box-shadow: var(--shadow-pill);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: border-color 0.45s ease, box-shadow 0.45s ease;
+}
+
+.telemetry-pressure {
+  left: 18px;
+}
+
+.telemetry-thermal {
+  right: 18px;
+}
+
+.telemetry-thermal[data-phase="warming"] {
+  border-color: rgba(255, 192, 92, 0.45);
+}
+
+.telemetry-thermal[data-phase="surge"] {
+  border-color: rgba(255, 132, 62, 0.68);
+  box-shadow: 0 0 22px rgba(255, 118, 48, 0.2), var(--shadow-pill);
+}
+
+.telemetry-thermal[data-phase="cooling"] {
+  border-color: rgba(94, 210, 224, 0.46);
+}
+
+.telemetry-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.telemetry-sub {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+}
+
+.gauge-track {
+  position: relative;
+  width: 14px;
+  height: 128px;
+  border-radius: var(--radius-pill);
+  background: rgba(2, 10, 18, 0.85);
+  border: 1px solid rgba(212, 171, 95, 0.28);
+  overflow: hidden;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.gauge-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 20%;
+  border-radius: var(--radius-pill);
+  transition: height 0.25s linear, background 0.4s ease;
+}
+
+.gauge-fill-pressure {
+  background: linear-gradient(180deg, #7efff5 0%, #24b8cb 55%, #125874 100%);
+  box-shadow: 0 0 12px rgba(62, 240, 228, 0.45);
+}
+
+.gauge-fill-thermal {
+  background: linear-gradient(180deg, #ff6c47 0%, #ffbf59 42%, #38dce4 100%);
+  box-shadow: 0 0 12px rgba(255, 148, 66, 0.35);
+}
+
+.gauge-ticks {
+  position: absolute;
+  inset: 6px 2px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.28) 0px,
+    rgba(255, 255, 255, 0.28) 1px,
+    transparent 1px,
+    transparent 14px
+  );
+  pointer-events: none;
+}
+
+.telemetry-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.telemetry-unit {
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.accent-temp {
+  color: #7eeef2;
+  transition: color 0.35s ease;
+}
+
+.telemetry-thermal[data-phase="warming"] .accent-temp {
+  color: #ffd37a;
+}
+
+.telemetry-thermal[data-phase="surge"] .accent-temp {
+  color: #ff9957;
+}
+
+.telemetry-thermal[data-phase="cooling"] .accent-temp {
+  color: #69d8f0;
+}
+
+.telemetry-phase {
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: 1.25;
+}
+
 /* Bottom controls bar */
 .controls-bar {
   position: absolute;
@@ -451,6 +594,71 @@ body {
 }
 
 /* Responsive adjustments */
+@media (max-width: 1080px) {
+  .telemetry {
+    top: auto;
+    bottom: 12px;
+    left: 50%;
+    right: auto;
+    inset: auto auto 12px 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    width: auto;
+  }
+
+  .telemetry-card {
+    position: static;
+    transform: none;
+    width: auto;
+    flex-direction: row;
+    padding: 6px 12px;
+    gap: 9px;
+    border-radius: var(--radius-pill);
+  }
+
+  .telemetry-header {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .telemetry-sub,
+  .telemetry-phase {
+    display: none;
+  }
+
+  .gauge-track {
+    width: 44px;
+    height: 8px;
+  }
+
+  .gauge-fill {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    height: 100%;
+    width: 25%;
+    transition: width 0.25s linear, background 0.4s ease;
+  }
+
+  .gauge-fill-pressure {
+    background: linear-gradient(90deg, #125874 0%, #24b8cb 55%, #7efff5 100%);
+  }
+
+  .gauge-fill-thermal {
+    background: linear-gradient(90deg, #38dce4 0%, #ffbf59 58%, #ff6c47 100%);
+  }
+
+  .gauge-ticks {
+    display: none;
+  }
+
+  .controls-bar {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .hud {
     flex-wrap: wrap;
@@ -458,10 +666,6 @@ body {
   }
 
   .chamber-name-pill {
-    display: none;
-  }
-
-  .controls-bar {
     display: none;
   }
 }
@@ -482,6 +686,20 @@ body {
     flex-direction: column;
     align-items: center;
     gap: 1px;
+  }
+
+  .telemetry {
+    bottom: 10px;
+    gap: 8px;
+  }
+
+  .telemetry-card {
+    padding: 5px 10px;
+    gap: 7px;
+  }
+
+  .gauge-track {
+    width: 28px;
   }
 
   .panel {

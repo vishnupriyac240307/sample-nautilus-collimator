@@ -10,6 +10,18 @@ export class HudController {
 
     this.hud = document.getElementById('hud');
     this.controlsBar = document.getElementById('controls-bar');
+    this.telemetry = document.getElementById('telemetry');
+
+    this.depthEl = document.getElementById('hud-depth');
+    this.pressureEl = document.getElementById('hud-pressure');
+    this.pressureBarEl = document.getElementById('hud-pressure-bar');
+    this.pressureFillEl = document.getElementById('gauge-pressure-fill');
+
+    this.thermalCard = document.querySelector('.telemetry-thermal');
+    this.tempEl = document.getElementById('hud-temp');
+    this.tempFillEl = document.getElementById('gauge-temp-fill');
+    this.thermalPhaseEl = document.getElementById('hud-thermal-phase');
+    this.ventStateEl = document.getElementById('hud-vent-state');
 
     this.chamberEl = document.getElementById('hud-chamber');
     this.chamberNameEl = document.getElementById('hud-chamber-name');
@@ -45,6 +57,8 @@ export class HudController {
     this.victoryTime = document.getElementById('victory-time');
 
     this._lastTimeText = '';
+    this._lastEnvUpdate = 0;
+    this._horizontalGauges = false;
     this._bindEvents();
   }
 
@@ -100,6 +114,7 @@ export class HudController {
       phase === GAME_PHASES.PAUSED;
 
     this.hud.classList.toggle('hidden', !inGame);
+    this.telemetry?.classList.toggle('hidden', !inGame);
     this.controlsBar.classList.toggle('hidden', phase !== GAME_PHASES.PLAYING);
 
     this.overlayMenu.classList.toggle('hidden', phase !== GAME_PHASES.MENU);
@@ -108,7 +123,7 @@ export class HudController {
     this.overlayVictory.classList.toggle('hidden', phase !== GAME_PHASES.VICTORY);
   }
 
-  updateMetrics(state) {
+  updateMetrics(state, forceTelemetry = false) {
     const currentRoman = ROMAN_NUMERALS[state.chamberIndex] || String(state.chamberIndex + 1);
     const totalRoman = ROMAN_NUMERALS[state.chamberCount - 1] || String(state.chamberCount);
 
@@ -127,6 +142,49 @@ export class HudController {
     this.btnHint.classList.toggle('active', state.hintActive);
     this.iconAudioOn.classList.toggle('hidden', state.audioMuted);
     this.iconAudioOff.classList.toggle('hidden', !state.audioMuted);
+
+    this.updateTelemetry(state.environment, state.clock, forceTelemetry);
+  }
+
+  updateTelemetry(env, clock = 0, force = false) {
+    if (!env || !this.pressureEl || !this.tempEl) return;
+
+    // Throttle DOM writes slightly (~10 Hz) for smooth, low-overhead rendering
+    if (!force && clock > 0 && Math.abs(clock - this._lastEnvUpdate) < 0.1) return;
+    this._lastEnvUpdate = clock;
+
+    const pPct = Math.round(Math.max(4, Math.min(100, (env.pressureNorm ?? 0) * 100)));
+    const tPct = Math.round(Math.max(4, Math.min(100, (env.tempNorm ?? 0) * 100)));
+    const horizontal = window.innerWidth <= 1080;
+
+    if (this.depthEl) this.depthEl.textContent = `${Math.round(env.depthMeters)} m`;
+    this.pressureEl.textContent = env.pressureMPa.toFixed(1);
+    if (this.pressureBarEl) this.pressureBarEl.textContent = `${Math.round(env.pressureBar)} bar`;
+    if (this.pressureFillEl) {
+      if (horizontal) {
+        this.pressureFillEl.style.width = `${pPct}%`;
+        this.pressureFillEl.style.height = '100%';
+      } else {
+        this.pressureFillEl.style.height = `${pPct}%`;
+        this.pressureFillEl.style.width = '100%';
+      }
+    }
+
+    this.tempEl.textContent = env.tempC.toFixed(1);
+    if (this.tempFillEl) {
+      if (horizontal) {
+        this.tempFillEl.style.width = `${tPct}%`;
+        this.tempFillEl.style.height = '100%';
+      } else {
+        this.tempFillEl.style.height = `${tPct}%`;
+        this.tempFillEl.style.width = '100%';
+      }
+    }
+    if (this.thermalPhaseEl) this.thermalPhaseEl.textContent = env.thermalPhase;
+    if (this.thermalCard) this.thermalCard.dataset.phase = env.thermalPhaseKey || 'cold';
+    if (this.ventStateEl) {
+      this.ventStateEl.textContent = env.heat > 0.55 ? 'Active' : env.heat > 0.22 ? 'Warming' : 'Calm';
+    }
   }
 
   showLevelComplete(state, earnedStars, isLastChamber) {

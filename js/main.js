@@ -9,6 +9,7 @@ import {
 } from './core/state.js';
 import { SoundEngine } from './engine/audio.js';
 import { CanvasManager } from './engine/canvas.js';
+import { AbyssalEnvironment } from './engine/environment.js';
 import { InputController } from './engine/input.js';
 import { degToRad, dist, shortestAngleDelta } from './engine/math.js';
 import { traceOpticalSystem } from './engine/raycaster.js';
@@ -34,8 +35,9 @@ class NautilusCollimatorGame {
     this.state.progress = loadProgress(CHAMBERS.length);
 
     this.canvasManager = new CanvasManager(canvas);
+    this.environment = new AbyssalEnvironment();
     this.particles = new ParticleSystem();
-    this.renderer = new GameRenderer(this.canvasManager, this.particles);
+    this.renderer = new GameRenderer(this.canvasManager, this.particles, this.environment);
     this.sound = new SoundEngine();
 
     this.hud = new HudController({
@@ -125,8 +127,9 @@ class NautilusCollimatorGame {
     this.state.selectedNodeId = firstRotatable ? firstRotatable.id : null;
 
     this.particles.clearEffects();
+    this.environment.setChamberIndex(clampedIndex);
     this._recomputeOptics();
-    this.hud.updateMetrics(this.state);
+    this.hud.updateMetrics(this.state, true);
   }
 
   startGame(chamberIndex = 0) {
@@ -293,6 +296,7 @@ class NautilusCollimatorGame {
     this.state.resonanceFlash = Math.max(0, this.state.resonanceFlash - dt * 1.15);
 
     this.particles.update(dt, this.state.clock);
+    this.environment.update(dt, this.state);
 
     if (this.state.phase === GAME_PHASES.PAUSED) {
       return;
