@@ -160,6 +160,7 @@ class NautilusCollimatorGame {
     this.environment.setChamberIndex(clampedIndex);
     this.hazards.reset(clampedIndex, {
       thermalMultiplier: chamber.thermalMultiplier ?? 1,
+      depthMultiplier: chamber.depthMultiplier ?? 1,
       forceDualVents: Boolean(chamber.forceDualVents),
     });
     this.collisions.reset();

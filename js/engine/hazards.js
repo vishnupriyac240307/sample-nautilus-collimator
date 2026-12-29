@@ -74,6 +74,7 @@ export class AbyssalHazardSystem {
   reset(chamberIndex = 0, options = {}) {
     this.chamberIndex = clamp(chamberIndex, 0, 4);
     this.thermalMultiplier = options.thermalMultiplier ?? 1;
+    this.depthMultiplier = options.depthMultiplier ?? 1;
     this.forceDualVents = Boolean(options.forceDualVents);
     this.ventPhase = VENT_PHASES.QUIET;
     this.ventIntensity = 0;
@@ -145,10 +146,11 @@ export class AbyssalHazardSystem {
       }
     }
 
-    // 3. Gradually changing depth pressure zones
-    this.zonePhase = (this.zonePhase + dt / this.cfg.PRESSURE_ZONE_PERIOD_SECONDS) % 1;
+    // 3. Gradually changing depth pressure zones (faster/stronger when depthMultiplier > 1)
+    const dMult = this.depthMultiplier || 1;
+    this.zonePhase = (this.zonePhase + (dt * dMult) / this.cfg.PRESSURE_ZONE_PERIOD_SECONDS) % 1;
     const zoneWave = Math.sin(this.zonePhase * Math.PI * 2);
-    const maxShift = this.cfg.MAX_DEPTH_ZONE_SHIFT_METERS * (0.75 + this.chamberIndex * 0.1);
+    const maxShift = this.cfg.MAX_DEPTH_ZONE_SHIFT_METERS * (0.75 + this.chamberIndex * 0.1) * dMult;
     this.depthOffsetMeters = zoneWave * maxShift;
 
     if (zoneWave > 0.38) {
