@@ -21,17 +21,18 @@ export const CHAMBERS = [
     ],
   },
   {
-    id: 'bifurcation',
-    name: 'Bifurcation',
+    id: 'thermal-instability',
+    name: 'Thermal Instability',
     par: 3,
-    collimation: { targetPortFill: 0.56, targetStbdFill: 0.56, tolerance: 0.22 },
+    thermalMultiplier: 1.55,
+    collimation: { targetPortFill: 0.60, targetStbdFill: 0.46, tolerance: 0.19 },
     nodes: [
       { id: 'e1', type: 'emitter', x: 370, y: 380, angle: 0, color: 'cyan' },
       { id: 's1', type: 'splitter', x: 540, y: 380, startAngle: 0, solvedAngle: 45, stepDeg: 45 },
       { id: 'm1', type: 'mirror', x: 780, y: 380, startAngle: 90, solvedAngle: 135, stepDeg: 45 },
       { id: 'm2', type: 'mirror', x: 540, y: 560, startAngle: 90, solvedAngle: 135, stepDeg: 45 },
-      { id: 'r1', type: 'receiver', x: 780, y: 210, requiredColor: 'cyan' },
-      { id: 'r2', type: 'receiver', x: 390, y: 560, requiredColor: 'cyan' },
+      { id: 'r1', type: 'receiver', x: 780, y: 210, requiredColor: 'cyan', apertureRadius: 12.5 },
+      { id: 'r2', type: 'receiver', x: 390, y: 560, requiredColor: 'cyan', apertureRadius: 12.5 },
     ],
   },
   {

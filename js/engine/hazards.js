@@ -71,8 +71,9 @@ export class AbyssalHazardSystem {
     };
   }
 
-  reset(chamberIndex = 0) {
+  reset(chamberIndex = 0, options = {}) {
     this.chamberIndex = clamp(chamberIndex, 0, 4);
+    this.thermalMultiplier = options.thermalMultiplier ?? 1;
     this.ventPhase = VENT_PHASES.QUIET;
     this.ventIntensity = 0;
     // Slightly shorter calm interval on deeper chambers
@@ -92,9 +93,10 @@ export class AbyssalHazardSystem {
 
     // 1. Temperature-driven chamber expansion & contraction
     // Neutral around heat = 0.36; below contracts slightly, above expands smoothly
+    const tMult = this.thermalMultiplier || 1;
     const rawStrain = clamp((heat - 0.36) / 0.64, -1, 1);
     this.thermalStrain = lerp(this.thermalStrain, rawStrain, 1 - Math.exp(-dt * 2.4));
-    this.chamberScale = 1 + this.thermalStrain * this.cfg.MAX_CHAMBER_SCALE_DELTA;
+    this.chamberScale = 1 + this.thermalStrain * this.cfg.MAX_CHAMBER_SCALE_DELTA * tMult;
 
     if (this.thermalStrain >= 0.42) {
       this.thermalState = 'expanding';
@@ -179,7 +181,8 @@ export class AbyssalHazardSystem {
     const tele = this.ventPhase === VENT_PHASES.TELEGRAPH ? this.ventIntensity : 0;
 
     // Gentle thermal + depth pressure calibration shifts (kept fair inside +/-0.42 ballast trim)
-    const thermalShift = this.thermalStrain * this.cfg.THERMAL_TARGET_SHIFT;
+    const tMult = this.thermalMultiplier || 1;
+    const thermalShift = this.thermalStrain * this.cfg.THERMAL_TARGET_SHIFT * tMult;
     const zoneShift = (this.depthOffsetMeters / this.cfg.MAX_DEPTH_ZONE_SHIFT_METERS) * this.cfg.ZONE_TARGET_SHIFT;
     const ventShiftPort =
       (this.ventSide === 'left' || this.ventSide === 'both' ? er : 0) * this.cfg.VENT_TARGET_SHIFT;

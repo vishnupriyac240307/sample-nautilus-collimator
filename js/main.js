@@ -158,7 +158,9 @@ class NautilusCollimatorGame {
     this.particles.clearEffects();
     this.beamParticles.clear();
     this.environment.setChamberIndex(clampedIndex);
-    this.hazards.reset(clampedIndex);
+    this.hazards.reset(clampedIndex, {
+      thermalMultiplier: chamber.thermalMultiplier ?? 1,
+    });
     this.collisions.reset();
     this.state.hullIntegrity = this.collisions.hullIntegrity;
     this.state.pressureExposure = 0;
