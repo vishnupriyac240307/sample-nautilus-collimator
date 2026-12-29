@@ -40,6 +40,7 @@ sample-nautilus-collimator/
     │   └── input.js            # Unified pointer + keyboard input controller
     ├── entities/
     │   ├── opticalNodes.js     # Runtime optical node instantiation helpers
+    │   ├── vehicleRig.js       # Submarine rig, connected pods, ballast tanks, emitters
     │   └── particles.js        # Ambient plankton, spark bursts & resonance shockwaves
     ├── levels/
     │   └── chambers.js         # 5 handcrafted Nautilus chambers (I–V)

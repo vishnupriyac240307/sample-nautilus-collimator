@@ -8,10 +8,11 @@ import { clamp } from '../engine/math.js';
  * particle FX, and diegetic interaction reticles.
  */
 export class GameRenderer {
-  constructor(canvasManager, particles, environment = null) {
+  constructor(canvasManager, particles, environment = null, vehicleRig = null) {
     this._cm = canvasManager;
     this._particles = particles;
     this._env = environment;
+    this._rig = vehicleRig;
     this._spiralPoints = this._precomputeSpiral();
   }
 
@@ -55,7 +56,13 @@ export class GameRenderer {
 
     this._cm.beginWorldSpace(shakeX, shakeY);
     this._drawAmbientParticles(ctx, state.clock);
+    if (this._rig) {
+      this._drawVehicleRigBack(ctx, state);
+    }
     this._drawChamberBase(ctx, state);
+    if (this._rig) {
+      this._drawVehicleRigFront(ctx, state);
+    }
     this._drawBeams(ctx, state);
     this._drawHitPoints(ctx, state);
     this._drawNodes(ctx, state);
@@ -532,6 +539,613 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawVehicleRigBack(ctx, state) {
+    const rig = this._rig;
+    const cx = rig.centerX;
+    const cy = rig.centerY;
+    const R = rig.mainRadius;
+    const heat = clamp(state.environment?.heat ?? 0, 0, 1);
+
+    ctx.save();
+
+    // Subtle submarine hull drop shadow uniting central chamber + side wings
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 16, R + 210, 118, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dorsal conning tower / submarine sail + hydrophone mast
+    this._drawConningTower(ctx, cx, cy - R, state, heat);
+
+    // Ventral keel beam & stabilizing dive skids
+    this._drawVentralKeel(ctx, cx, cy + R, state, heat);
+
+    // Structural horizontal stabilizer dive planes extending behind both wings
+    this._drawHullStruts(ctx, rig, state, heat);
+
+    // Shrouded port & starboard thruster pods with spinning brass propellers
+    this._drawThrusterPod(ctx, 94, cy, 'left', rig.propAngle, state.allLocked, heat);
+    this._drawThrusterPod(ctx, 1106, cy, 'right', -rig.propAngle, state.allLocked, heat);
+
+    // Armored optical conduit bridges linking pods to central chamber
+    this._drawBridgeConduits(ctx, rig, state);
+
+    ctx.restore();
+  }
+
+  _drawConningTower(ctx, cx, topY, state, heat) {
+    ctx.save();
+    ctx.translate(cx, topY);
+
+    // Faint rotating sonar ping arc above the mast
+    const sweepAngle = -Math.PI * 0.85 + (Math.sin(this._rig.sonarSweep) * 0.5 + 0.5) * Math.PI * 0.7;
+    ctx.strokeStyle = state.allLocked ? 'rgba(255, 203, 87, 0.42)' : 'rgba(62, 240, 228, 0.28)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, -34, 24, sweepAngle - 0.38, sweepAngle + 0.14);
+    ctx.stroke();
+
+    // Periscope / sonar mast
+    ctx.strokeStyle = '#9b7b3d';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.lineTo(0, -44);
+    ctx.stroke();
+
+    ctx.fillStyle = state.allLocked ? '#ffcb57' : '#3ef0e4';
+    ctx.beginPath();
+    ctx.arc(0, -45, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Armored brass conning sail silhouette
+    const towerGrad = ctx.createLinearGradient(-74, -30, 74, 10);
+    towerGrad.addColorStop(0, '#142632');
+    towerGrad.addColorStop(0.5, '#2b404d');
+    towerGrad.addColorStop(1, '#0d1a24');
+
+    ctx.fillStyle = towerGrad;
+    ctx.strokeStyle = heat > 0.45 ? '#e6b86a' : '#a98444';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-78, 12);
+    ctx.quadraticCurveTo(-56, -24, -28, -26);
+    ctx.lineTo(28, -26);
+    ctx.quadraticCurveTo(56, -24, 78, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Illuminated bridge viewport slits
+    const slitColor = state.allLocked ? '#ffdf85' : heat > 0.62 ? '#ff9d57' : '#4ff2e7';
+    ctx.fillStyle = slitColor;
+    for (const sx of [-22, 0, 22]) {
+      ctx.beginPath();
+      ctx.roundRect(sx - 7, -14, 14, 5, 2.5);
+      ctx.fill();
+    }
+
+    // Subtle brass rivets along tower skirt
+    ctx.fillStyle = '#d4ab5f';
+    for (let rx = -52; rx <= 52; rx += 26) {
+      ctx.beginPath();
+      ctx.arc(rx, -2, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawVentralKeel(ctx, cx, bottomY, state, heat) {
+    ctx.save();
+    ctx.translate(cx, bottomY);
+
+    // Armored keel cradle wrapping lower hull rim
+    const keelGrad = ctx.createLinearGradient(-112, -8, 112, 34);
+    keelGrad.addColorStop(0, '#0a1620');
+    keelGrad.addColorStop(0.5, '#21323d');
+    keelGrad.addColorStop(1, '#07111a');
+    ctx.fillStyle = keelGrad;
+    ctx.strokeStyle = heat > 0.35 ? '#d99a56' : '#8d6c34';
+    ctx.lineWidth = 2.2;
+
+    ctx.beginPath();
+    ctx.moveTo(-118, -10);
+    ctx.quadraticCurveTo(-84, 30, -44, 30);
+    ctx.lineTo(44, 30);
+    ctx.quadraticCurveTo(84, 30, 118, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Ventral running lights / stabilizer lamps
+    const lampColor = heat > 0.55 ? '#ff9c54' : state.allLocked ? '#ffcb57' : '#3ef0e4';
+    ctx.fillStyle = lampColor;
+    for (const lx of [-58, 0, 58]) {
+      ctx.beginPath();
+      ctx.roundRect(lx - 8, 16, 16, 4.5, 2.2);
+      ctx.fill();
+    }
+
+    // Flank dive skids
+    ctx.strokeStyle = '#6f552b';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-98, 22);
+    ctx.lineTo(-144, 32);
+    ctx.moveTo(98, 22);
+    ctx.lineTo(144, 32);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawHullStruts(ctx, rig, state, heat) {
+    const cy = rig.centerY;
+    const strokeCol = heat > 0.45 ? '#b3834a' : '#7a5d2e';
+
+    ctx.save();
+    // Port & starboard swept submarine hydroplane fins behind pods
+    for (const dir of [-1, 1]) {
+      const baseX = dir < 0 ? 164 : 1036;
+      const finGrad = ctx.createLinearGradient(baseX, cy - 110, baseX + dir * 70, cy + 12);
+      finGrad.addColorStop(0, '#102230');
+      finGrad.addColorStop(1, '#223644');
+      ctx.fillStyle = finGrad;
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 2;
+
+      // Upper swept hydroplane fin
+      ctx.beginPath();
+      ctx.moveTo(baseX - dir * 18, cy - 42);
+      ctx.lineTo(baseX + dir * 48, cy - 92);
+      ctx.lineTo(baseX + dir * 64, cy - 72);
+      ctx.lineTo(baseX + dir * 24, cy - 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Structural twin vertical struts connecting collimator pod down to ballast tank
+      ctx.strokeStyle = '#8b6a35';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(baseX - 24, cy + 44);
+      ctx.lineTo(baseX - 24, cy + 108);
+      ctx.moveTo(baseX + 24, cy + 44);
+      ctx.lineTo(baseX + 24, cy + 108);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#253947';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(baseX - 24, cy + 44);
+      ctx.lineTo(baseX - 24, cy + 108);
+      ctx.moveTo(baseX + 24, cy + 44);
+      ctx.lineTo(baseX + 24, cy + 108);
+      ctx.stroke();
+
+      // Diagonal pressure brace from ballast tank back to main chamber ring
+      ctx.strokeStyle = '#6f552b';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(baseX + dir * -42, cy + 122);
+      ctx.lineTo(rig.centerX + dir * (rig.mainRadius - 24), cy + 132);
+      ctx.stroke();
+
+      // Upper truss strut from pod shoulder to main chamber ring
+      ctx.strokeStyle = '#7e5f2e';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(baseX + dir * -32, cy - 46);
+      ctx.lineTo(rig.centerX + dir * (rig.mainRadius - 20), cy - 86);
+      ctx.stroke();
+
+      // Subtle glowing pressure seam along diagonal brace when pressurized or locked
+      if (state.allLocked || state.environment?.pressureNorm > 0.55) {
+        ctx.strokeStyle = state.allLocked
+          ? 'rgba(255, 203, 87, 0.55)'
+          : 'rgba(62, 240, 228, 0.32)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(baseX + dir * -42, cy + 122);
+        ctx.lineTo(rig.centerX + dir * (rig.mainRadius - 24), cy + 132);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  _drawThrusterPod(ctx, x, y, side, propAngle, locked, heat) {
+    const dir = side === 'left' ? -1 : 1;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Armored shroud nacelle
+    const nacGrad = ctx.createLinearGradient(0, -24, 0, 24);
+    nacGrad.addColorStop(0, '#c8a156');
+    nacGrad.addColorStop(0.5, '#3b2c14');
+    nacGrad.addColorStop(1, '#8c6930');
+    ctx.fillStyle = nacGrad;
+    ctx.strokeStyle = '#1e160a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(dir < 0 ? -24 : -4, -22, 28, 44, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated spinning brass propeller blades
+    ctx.save();
+    ctx.translate(dir * 16, 0);
+    const bladeScale = Math.sin(propAngle);
+    ctx.fillStyle = locked ? '#ffe18c' : heat > 0.6 ? '#f0b16a' : '#d4ab5f';
+    ctx.beginPath();
+    ctx.ellipse(0, -9 * bladeScale, 3.2, Math.max(3, Math.abs(bladeScale) * 14), 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 9 * bladeScale, 3.2, Math.max(3, Math.abs(bladeScale) * 14), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hub cone
+    ctx.fillStyle = locked ? '#ffffff' : '#6f552b';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  _drawBridgeConduits(ctx, rig, state) {
+    const cy = rig.centerY;
+    const bridges = [
+      { x1: 214, x2: rig.centerX - rig.mainRadius + 4, color: rig.chambers[0].accentColor, energy: rig.chambers[0].energy },
+      { x1: rig.centerX + rig.mainRadius - 4, x2: 986, color: rig.chambers[1].accentColor, energy: rig.chambers[1].energy },
+    ];
+
+    ctx.save();
+    for (const b of bridges) {
+      const len = b.x2 - b.x1;
+      // Outer steel housing flange
+      ctx.fillStyle = '#182b38';
+      ctx.strokeStyle = '#9e7939';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(b.x1, cy - 22, len, 44, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner dark optical glass channel
+      ctx.fillStyle = '#040e17';
+      ctx.beginPath();
+      ctx.roundRect(b.x1 + 4, cy - 11, len - 8, 22, 4);
+      ctx.fill();
+
+      // Glowing coherent energy bus flowing between pod & main chamber
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = b.color;
+      ctx.globalAlpha = 0.25 + b.energy * 0.6;
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(b.x1 + 8, cy);
+      ctx.lineTo(b.x2 - 8, cy);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.55 + b.energy * 0.45;
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(b.x1 + 8, cy);
+      ctx.lineTo(b.x2 - 8, cy);
+      ctx.stroke();
+      ctx.restore();
+
+      // Brass bolt collars at conduit seams
+      ctx.fillStyle = '#d4ab5f';
+      for (const sx of [b.x1 + 7, b.x2 - 7]) {
+        ctx.fillRect(sx - 2.5, cy - 24, 5, 48);
+      }
+
+      // Subtle animated pulse dot traveling along conduit
+      const travel = (state.clock * 90) % Math.max(12, len - 16);
+      ctx.fillStyle = b.color;
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath();
+      ctx.arc(b.x1 + 8 + travel, cy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  _drawVehicleRigFront(ctx, state) {
+    const rig = this._rig;
+
+    // 1. Two connected collimator chamber pods (Port & Starboard)
+    for (const pod of rig.chambers) {
+      this._drawCollimatorPod(ctx, pod, state.clock);
+    }
+
+    // 2. Two cylindrical ballast tanks with live hydrostatic seawater fill
+    for (const tank of rig.ballastTanks) {
+      this._drawBallastTank(ctx, tank, state.clock);
+    }
+
+    // 3. Directional beam indicators (conduits + outer hull alignment chevrons)
+    this._drawDirectionalIndicators(ctx, rig.conduitIndicators, state.clock);
+    this._drawDirectionalIndicators(ctx, rig.nodeIndicators, state.clock);
+
+    // 4. Rig particle emitters (ballast purge bubbles, thruster wakes, conduit sparks)
+    this._drawRigParticles(ctx, rig.emitters);
+  }
+
+  _drawCollimatorPod(ctx, pod, clock) {
+    const R = pod.radius;
+    const isLocked = pod.state === 'locked';
+    const isThermal = pod.state === 'thermal';
+    const pulse = 0.88 + 0.12 * Math.sin(clock * (isLocked ? 7 : 3.2) + (pod.side === 'port' ? 0 : 1.7));
+
+    ctx.save();
+    ctx.translate(pod.x, pod.y);
+
+    // Outer ambient glow reflecting current visual state
+    if (pod.energy > 0.08 || isThermal) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const glowR = R + 22 + pod.energy * 14;
+      const aura = ctx.createRadialGradient(0, 0, R * 0.45, 0, 0, glowR);
+      aura.addColorStop(
+        0,
+        isLocked
+          ? 'rgba(255, 203, 87, 0.36)'
+          : isThermal
+            ? 'rgba(255, 138, 62, 0.28)'
+            : 'rgba(62, 240, 228, 0.24)'
+      );
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Heavy riveted brass bezel housing
+    const bezelGrad = ctx.createLinearGradient(-R, -R, R, R);
+    bezelGrad.addColorStop(0, '#8d6c32');
+    bezelGrad.addColorStop(0.28, '#f2d99b');
+    bezelGrad.addColorStop(0.55, '#5c4218');
+    bezelGrad.addColorStop(0.84, '#d4ab5f');
+    bezelGrad.addColorStop(1, '#4c3513');
+    ctx.fillStyle = bezelGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, R + 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Recessed glass optical chamber interior
+    ctx.fillStyle = '#061522';
+    ctx.beginPath();
+    ctx.arc(0, 0, R - 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Internal radial charge/energy ring
+    ctx.beginPath();
+    ctx.arc(0, 0, R - 11, -Math.PI / 2, -Math.PI / 2 + pod.energy * Math.PI * 2);
+    ctx.strokeStyle = isLocked ? '#ffe082' : isThermal ? '#ff9d57' : pod.accentColor;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Rotating internal collimator iris shutter blades
+    ctx.save();
+    ctx.rotate(pod.rotorAngle);
+    ctx.strokeStyle = isLocked ? 'rgba(255, 224, 130, 0.72)' : 'rgba(130, 214, 226, 0.42)';
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
+      ctx.lineTo(Math.cos(a + 0.35) * (R - 17), Math.sin(a + 0.35) * (R - 17));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Center focusing lens core
+    const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 22 * pulse);
+    coreGrad.addColorStop(0, '#ffffff');
+    coreGrad.addColorStop(0.45, isLocked ? '#ffcb57' : isThermal ? '#ff924d' : pod.accentColor);
+    coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.globalAlpha = 0.35 + pod.energy * 0.65;
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Brass rim bolts
+    ctx.fillStyle = '#3b2910';
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * (R + 1), Math.sin(a) * (R + 1), 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Small engraved role indicator below pod bezel ('IN' / 'OUT')
+    ctx.font = '700 8.5px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isLocked ? '#ffdf85' : 'rgba(212, 232, 238, 0.72)';
+    ctx.fillText(pod.role === 'intake' ? 'COL-A' : 'COL-B', 0, R + 17);
+
+    ctx.restore();
+  }
+
+  _drawBallastTank(ctx, tank, clock) {
+    const hw = tank.width * 0.5;
+    const hh = tank.height * 0.5;
+    const r = hh;
+    const isVenting = tank.state === 'venting';
+    const isPressurized = tank.state === 'pressurized';
+
+    ctx.save();
+    ctx.translate(tank.x, tank.y);
+
+    // Top purge valve nozzle
+    ctx.fillStyle = isVenting ? '#f2d99b' : '#8b6a35';
+    ctx.fillRect(tank.side === 'port' ? -36 : 26, -hh - 8, 10, 9);
+
+    // Outer cylindrical steel-and-brass capsule body
+    const hullGrad = ctx.createLinearGradient(0, -hh, 0, hh);
+    hullGrad.addColorStop(0, '#364d5c');
+    hullGrad.addColorStop(0.5, '#192a36');
+    hullGrad.addColorStop(1, '#09141d');
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = isVenting ? '#ffba75' : isPressurized ? '#5ceae0' : '#b58e48';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-hw, -hh, tank.width, tank.height, r);
+    ctx.fill();
+    ctx.stroke();
+
+    // Recessed sight-glass window showing live seawater fill & sloshing surface
+    const winW = tank.width - 34;
+    const winH = tank.height - 16;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-winW * 0.5, -winH * 0.5, winW, winH, 6);
+    ctx.clip();
+
+    // Dark interior backing
+    ctx.fillStyle = '#030b12';
+    ctx.fillRect(-winW * 0.5, -winH * 0.5, winW, winH);
+
+    // Animated seawater level
+    const waterTopY = winH * 0.5 - winH * tank.fill;
+    const slosh = Math.sin(clock * 2.8 + tank.sloshPhase) * 2.2;
+    const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, winH * 0.5);
+    waterGrad.addColorStop(0, isVenting ? '#ffd38a' : '#58f3e8');
+    waterGrad.addColorStop(1, isVenting ? '#c96b2e' : '#0f566e');
+    ctx.fillStyle = waterGrad;
+    ctx.beginPath();
+    ctx.moveTo(-winW * 0.5, winH * 0.5);
+    ctx.lineTo(-winW * 0.5, waterTopY + slosh);
+    ctx.quadraticCurveTo(0, waterTopY - slosh, winW * 0.5, waterTopY + slosh * 0.6);
+    ctx.lineTo(winW * 0.5, winH * 0.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle horizontal sight-glass graduation marks
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 1;
+    for (const frac of [0.25, 0.5, 0.75]) {
+      const ly = winH * 0.5 - winH * frac;
+      ctx.beginPath();
+      ctx.moveTo(-winW * 0.5, ly);
+      ctx.lineTo(-winW * 0.5 + 8, ly);
+      ctx.moveTo(winW * 0.5 - 8, ly);
+      ctx.lineTo(winW * 0.5, ly);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Brass structural saddle straps
+    ctx.fillStyle = '#c59d52';
+    for (const sx of [-winW * 0.5 - 2, winW * 0.5 - 2]) {
+      ctx.fillRect(sx, -hh + 1, 4, tank.height - 2);
+    }
+
+    // Status LED on opposite end-cap
+    const ledX = tank.side === 'port' ? hw - 9 : -hw + 9;
+    ctx.fillStyle = isVenting ? '#ff9d57' : isPressurized ? '#4cf7ea' : '#6f9eb0';
+    ctx.beginPath();
+    ctx.arc(ledX, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle valve purge flare when actively venting
+    if (tank.ventFlash > 0.05) {
+      ctx.fillStyle = `rgba(182, 244, 255, ${tank.ventFlash * 0.55})`;
+      const vx = tank.side === 'port' ? -31 : 31;
+      ctx.beginPath();
+      ctx.arc(vx, -hh - 10, 6 + tank.ventFlash * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawDirectionalIndicators(ctx, indicators, clock) {
+    if (!indicators || !indicators.length) return;
+    ctx.save();
+    for (const ind of indicators) {
+      const pulse = 0.6 + 0.4 * Math.sin(clock * 4 + ind.pulsePhase);
+      const scale = ind.group === 'conduit' ? 0.92 : 1.05;
+      const offset = ind.group === 'conduit' ? Math.sin(ind.pulsePhase) * 2.5 : 0;
+
+      ctx.save();
+      ctx.translate(ind.x, ind.y);
+      ctx.rotate(ind.angle);
+      ctx.translate(offset, 0);
+      ctx.scale(scale, scale);
+
+      ctx.globalAlpha = clamp(ind.intensity * (ind.state === 'inactive' ? 0.55 : pulse), 0.18, 1);
+      ctx.strokeStyle = ind.color;
+      ctx.fillStyle = ind.color;
+      ctx.lineWidth = ind.group === 'conduit' ? 2.4 : 2.1;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (ind.group === 'conduit') {
+        // Sleek directional chevron pointing along conduit beam flow
+        ctx.beginPath();
+        ctx.moveTo(-5, -6);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-5, 6);
+        ctx.stroke();
+      } else {
+        // Outer hull triangular directional marker for emitter / receiver alignment
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-5, -5.5);
+        ctx.lineTo(-2.5, 0);
+        ctx.lineTo(-5, 5.5);
+        ctx.closePath();
+        if (ind.state === 'locked' || ind.state === 'aligned') {
+          ctx.fill();
+        } else {
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  _drawRigParticles(ctx, emitters) {
+    ctx.save();
+    for (const em of emitters) {
+      for (const p of em.particles) {
+        const t = p.life / p.maxLife;
+        const alpha = (1 - t) * (em.kind === 'spark' ? 0.9 : 0.62);
+        ctx.globalAlpha = alpha;
+        if (em.kind === 'bubble' || em.kind === 'wake') {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius * (0.8 + t * 0.45), 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius * (1 - t * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
     ctx.restore();
   }

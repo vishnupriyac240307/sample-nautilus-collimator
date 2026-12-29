@@ -15,6 +15,7 @@ import { degToRad, dist, shortestAngleDelta } from './engine/math.js';
 import { traceOpticalSystem } from './engine/raycaster.js';
 import { instantiateChamberNodes, isRotatableNode } from './entities/opticalNodes.js';
 import { ParticleSystem } from './entities/particles.js';
+import { NautilusVehicleRig } from './entities/vehicleRig.js';
 import { CHAMBERS } from './levels/chambers.js';
 import { HudController } from './ui/hud.js';
 import { GameRenderer } from './ui/renderer.js';
@@ -37,7 +38,13 @@ class NautilusCollimatorGame {
     this.canvasManager = new CanvasManager(canvas);
     this.environment = new AbyssalEnvironment();
     this.particles = new ParticleSystem();
-    this.renderer = new GameRenderer(this.canvasManager, this.particles, this.environment);
+    this.vehicleRig = new NautilusVehicleRig();
+    this.renderer = new GameRenderer(
+      this.canvasManager,
+      this.particles,
+      this.environment,
+      this.vehicleRig
+    );
     this.sound = new SoundEngine();
 
     this.hud = new HudController({
@@ -297,6 +304,7 @@ class NautilusCollimatorGame {
 
     this.particles.update(dt, this.state.clock);
     this.environment.update(dt, this.state);
+    this.vehicleRig.update(dt, this.state);
 
     if (this.state.phase === GAME_PHASES.PAUSED) {
       return;

@@ -258,8 +258,8 @@ export class NautilusVehicleRig {
     this.emitters = [
       new RigParticleEmitter({
         id: 'port-ballast-vent',
-        x: 132,
-        y: cy + 98,
+        x: 133,
+        y: cy + 93,
         dirX: -0.22,
         dirY: -1,
         kind: 'bubble',
@@ -268,8 +268,8 @@ export class NautilusVehicleRig {
       }),
       new RigParticleEmitter({
         id: 'starboard-ballast-vent',
-        x: 1068,
-        y: cy + 98,
+        x: 1067,
+        y: cy + 93,
         dirX: 0.22,
         dirY: -1,
         kind: 'bubble',
@@ -278,20 +278,20 @@ export class NautilusVehicleRig {
       }),
       new RigParticleEmitter({
         id: 'port-thruster-wake',
-        x: 84,
+        x: 74,
         y: cy,
         dirX: -1,
-        dirY: -0.08,
+        dirY: -0.06,
         kind: 'wake',
         rate: 4.5,
         maxParticles: 16,
       }),
       new RigParticleEmitter({
         id: 'starboard-thruster-wake',
-        x: 1116,
+        x: 1126,
         y: cy,
         dirX: 1,
-        dirY: -0.08,
+        dirY: -0.06,
         kind: 'wake',
         rate: 4.5,
         maxParticles: 16,
@@ -320,10 +320,10 @@ export class NautilusVehicleRig {
 
     // Static directional conduit indicators bridging Port Pod → Main Chamber → Starboard Pod
     this.conduitIndicators = [
-      new DirectionalBeamIndicator({ id: 'ind-port-1', x: 232, y: cy, angle: 0, group: 'conduit' }),
+      new DirectionalBeamIndicator({ id: 'ind-port-1', x: 236, y: cy, angle: 0, group: 'conduit' }),
       new DirectionalBeamIndicator({ id: 'ind-port-2', x: 254, y: cy, angle: 0, group: 'conduit' }),
-      new DirectionalBeamIndicator({ id: 'ind-stbd-1', x: 946, y: cy, angle: 0, group: 'conduit' }),
-      new DirectionalBeamIndicator({ id: 'ind-stbd-2', x: 968, y: cy, angle: 0, group: 'conduit' }),
+      new DirectionalBeamIndicator({ id: 'ind-stbd-1', x: 944, y: cy, angle: 0, group: 'conduit' }),
+      new DirectionalBeamIndicator({ id: 'ind-stbd-2', x: 962, y: cy, angle: 0, group: 'conduit' }),
     ];
 
     // Dynamic directional hull indicators synced to active chamber emitters & receivers
