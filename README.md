@@ -38,6 +38,7 @@ sample-nautilus-collimator/
     │   ├── beamParticles.js    # Directional photon trajectories along ray segments
     │   ├── environment.js      # Abyssal trench depth, pressure, vents & thermal cycle
     │   ├── hazards.js          # Thermal expansion, unstable vents & pressure zones
+    │   ├── collisions.js       # Trench, beam, pressure, vent & crush collisions
     │   ├── raycaster.js        # Optical tracer (reflection, splitters, filters, blockers)
     │   ├── audio.js            # Procedural Web Audio synthesizer (no external assets)
     │   └── input.js            # Unified pointer + keyboard input controller

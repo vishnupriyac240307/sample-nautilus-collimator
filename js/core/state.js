@@ -125,6 +125,11 @@ export function createInitialState(chamberCount) {
       alertTone: 'none',
     },
 
+    // Live collision & hull integrity state (driven by CollisionSystem)
+    hullIntegrity: 100,
+    pressureExposure: 0,
+    activeContacts: [],
+
     // Campaign progression (persisted in memory + localStorage if available)
     progress: createEmptyProgress(chamberCount),
 

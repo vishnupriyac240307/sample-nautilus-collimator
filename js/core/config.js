@@ -100,6 +100,20 @@ export const CONFIG = Object.freeze({
     PRESSURE_ZONE_PERIOD_SECONDS: 42,
     MAX_DEPTH_ZONE_SHIFT_METERS: 420,
   }),
+
+  // Collision detection & interaction consequence tuning
+  COLLISIONS: Object.freeze({
+    MAX_HULL_INTEGRITY: 100,
+    WALL_IMPACT_DAMAGE: 4.5,
+    MISMATCH_DAMAGE_RATE: 6.5, // per second per mismatched aperture
+    PRESSURE_BUILD_RATE: 0.24,
+    PRESSURE_DECAY_RATE: 0.34,
+    PRESSURE_DAMAGE_RATE: 8.0,
+    EMERGENCY_PURGE_THRESHOLD: 0.92,
+    VENT_PLUME_DAMAGE_RATE: 12.0,
+    DEPTH_CRUSH_DAMAGE_RATE: 10.5,
+    HULL_RECOVERY_RATE: 3.5,
+  }),
 });
 
 export const BEAM_COLORS = Object.freeze({

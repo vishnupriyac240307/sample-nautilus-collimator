@@ -10,6 +10,7 @@ import {
 import { SoundEngine } from './engine/audio.js';
 import { BeamParticleSystem } from './engine/beamParticles.js';
 import { CanvasManager } from './engine/canvas.js';
+import { CollisionSystem } from './engine/collisions.js';
 import { computeBeamCollimation } from './engine/collimator.js';
 import { AbyssalEnvironment } from './engine/environment.js';
 import { AbyssalHazardSystem } from './engine/hazards.js';
@@ -41,6 +42,7 @@ class NautilusCollimatorGame {
     this.canvasManager = new CanvasManager(canvas);
     this.environment = new AbyssalEnvironment();
     this.hazards = new AbyssalHazardSystem();
+    this.collisions = new CollisionSystem();
     this.particles = new ParticleSystem();
     this.beamParticles = new BeamParticleSystem();
     this.vehicleRig = new NautilusVehicleRig();
@@ -157,6 +159,10 @@ class NautilusCollimatorGame {
     this.beamParticles.clear();
     this.environment.setChamberIndex(clampedIndex);
     this.hazards.reset(clampedIndex);
+    this.collisions.reset();
+    this.state.hullIntegrity = this.collisions.hullIntegrity;
+    this.state.pressureExposure = 0;
+    this.state.activeContacts = [];
     this.state.hazards = { ...this.hazards.effects };
     this.vehicleRig.resetControls();
     this._updateCollimationState();
@@ -648,9 +654,42 @@ class NautilusCollimatorGame {
     this._updateCollimationState();
     const rigStatus = this.vehicleRig.update(dt, this.state, moveVec);
 
-    if (rigStatus?.bumpedWall && this.state.phase === GAME_PHASES.PLAYING) {
-      this.sound.playWallBump();
-      this._setFeedback('Trench Wall Clearance Limit', 'warn', 1.2);
+    if (this.state.phase === GAME_PHASES.PLAYING) {
+      const colRes = this.collisions.update(dt, this.state, rigStatus);
+      this.state.hullIntegrity = colRes.hullIntegrity;
+      this.state.pressureExposure = colRes.pressureExposure;
+      this.state.activeContacts = colRes.contacts;
+
+      if (colRes.shake > 0) {
+        this.state.shakeIntensity = Math.max(this.state.shakeIntensity, colRes.shake);
+      }
+      if (colRes.soundCue === 'bump') {
+        this.sound.playWallBump();
+      } else if (colRes.soundCue === 'warn') {
+        this.sound.playHazardWarning();
+      } else if (colRes.soundCue === 'eruption') {
+        this.sound.playVentEruption();
+      }
+      if (colRes.feedback) {
+        this._setFeedback(colRes.feedback.text, colRes.feedback.tone, 1.5);
+      }
+      if (colRes.emergencyPurge) {
+        // Automatic safety relief valve drops excess ballast pressure back down
+        this.vehicleRig.adjustBallast('all', -3);
+        this.particles.spawnWave(
+          CONFIG.CHAMBER_CENTER_X,
+          CONFIG.CHAMBER_CENTER_Y,
+          '#ff9c54',
+          CONFIG.CHAMBER_RADIUS + 20,
+          0.75
+        );
+      }
+      if (colRes.hullBreached) {
+        this._loadChamber(this.state.chamberIndex);
+        this.sound.playReset();
+        this._setFeedback('Hull Breach · Chamber Re-stabilized', 'danger', 2.2);
+        return;
+      }
     }
 
     if (this.state.phase === GAME_PHASES.PAUSED) {

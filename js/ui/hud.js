@@ -36,6 +36,7 @@ export class HudController {
     this.timeEl = document.getElementById('hud-time');
     this.beamWidthEl = document.getElementById('hud-beam-width');
     this.apertureEl = document.getElementById('hud-aperture');
+    this.hullEl = document.getElementById('hud-hull');
     this.balanceAEl = document.getElementById('hud-balance-a');
     this.balanceBEl = document.getElementById('hud-balance-b');
 
@@ -158,7 +159,15 @@ export class HudController {
     this.updateControlBadge(state);
     this.updateCollimationReadout(state.collimation, state.beamMetrics);
     this.updateHazardDisplay(state.hazards, state.phase === GAME_PHASES.PLAYING);
+    this.updateHullReadout(state.hullIntegrity);
     this.updateTelemetry(state.environment, state.clock, forceTelemetry);
+  }
+
+  updateHullReadout(integrity = 100) {
+    if (!this.hullEl) return;
+    const pct = Math.max(0, Math.min(100, Math.round(integrity)));
+    this.hullEl.textContent = `${pct}%`;
+    this.hullEl.dataset.state = pct <= 35 ? 'danger' : pct <= 65 ? 'warn' : 'nominal';
   }
 
   updateHazardDisplay(haz, visible) {
