@@ -121,12 +121,13 @@ export class CollimatorChamberPod {
     this.state = RIG_STATES.STANDBY;
     this.energy = 0;
     this.targetEnergy = 0;
+    this.focusTrim = 0; // player-adjustable collimator aperture trim [-0.35, +0.35]
     this.accentColor = BEAM_COLORS.cyan.mid;
     this.rotorAngle = 0;
   }
 
   update(dt, { targetEnergy, state, accentColor, heat }) {
-    this.targetEnergy = clamp(targetEnergy, 0, 1);
+    this.targetEnergy = clamp(targetEnergy + this.focusTrim * 0.45, 0.08, 1);
     this.energy = lerp(this.energy, this.targetEnergy, 1 - Math.exp(-dt * 4.5));
     this.state = state;
     this.accentColor = accentColor;
@@ -136,7 +137,7 @@ export class CollimatorChamberPod {
         : state === RIG_STATES.CHARGING
           ? 0.9
           : 0.32 + heat * 0.45;
-    this.rotorAngle += (this.side === 'port' ? 1 : -1) * speed * dt;
+    this.rotorAngle += (this.side === 'port' ? 1 : -1) * speed * (1 + this.focusTrim * 0.7) * dt;
   }
 }
 
@@ -155,6 +156,7 @@ export class BallastTank {
     this.height = height;
     this.fill = 0.35;
     this.targetFill = 0.35;
+    this.trimOffset = 0; // manual player ballast trim [-0.32, +0.32]
     this.sloshPhase = side === 'port' ? 0 : Math.PI * 0.85;
     this.state = RIG_STATES.STANDBY;
     this.ventFlash = 0;
@@ -336,6 +338,165 @@ export class NautilusVehicleRig {
     this._prevLockedCount = 0;
     this._prevChamberIndex = 0;
     this._ventBurstTimer = 0;
+
+    // Player maneuvering & narrow trench boundary enforcement
+    this.offsetX = 0;
+    this.offsetY = 0;
+    this.velX = 0;
+    this.velY = 0;
+    this.trenchClamp = { left: false, right: false, top: false, bottom: false };
+    this._bumpCooldown = 0;
+  }
+
+  resetControls() {
+    this.offsetX = 0;
+    this.offsetY = 0;
+    this.velX = 0;
+    this.velY = 0;
+    this.trenchClamp = { left: false, right: false, top: false, bottom: false };
+    for (const tank of this.ballastTanks) tank.trimOffset = 0;
+    for (const pod of this.chambers) pod.focusTrim = 0;
+    this.onChamberChange();
+  }
+
+  getAverageBallastTrim() {
+    if (!this.ballastTanks.length) return 0;
+    const sum = this.ballastTanks.reduce((acc, t) => acc + t.trimOffset, 0);
+    return sum / this.ballastTanks.length;
+  }
+
+  /**
+   * Adjust ballast trim for a single tank ('port-ballast' / 'starboard-ballast') or 'all'.
+   * Positive delta floods (heavier, deeper), negative blows/purges (buoyant, rises).
+   * Returns { changed, clamped, avgFill, trim }.
+   */
+  adjustBallast(target, delta) {
+    const cfg = CONFIG.RIG_CONTROL;
+    const step = delta * cfg.BALLAST_STEP;
+    const targets =
+      target === 'all'
+        ? this.ballastTanks
+        : this.ballastTanks.filter((t) => t.id === target);
+
+    let changed = false;
+    let clamped = false;
+    for (const tank of targets) {
+      const next = clamp(tank.trimOffset + step, -cfg.BALLAST_MAX_TRIM, cfg.BALLAST_MAX_TRIM);
+      if (Math.abs(next - tank.trimOffset) > 0.001) {
+        tank.trimOffset = next;
+        changed = true;
+      } else {
+        clamped = true;
+      }
+
+      // Emit crisp purge/flood bubble burst at matching valve emitter
+      const ventId = tank.side === 'port' ? 'port-ballast-vent' : 'starboard-ballast-vent';
+      const em = this.emitters.find((e) => e.id === ventId);
+      if (em) {
+        em.burst(delta < 0 ? 10 : 4, delta < 0 ? '#d8fbff' : '#58e8e0');
+      }
+      if (delta < 0) tank.ventFlash = Math.min(1, tank.ventFlash + 0.65);
+    }
+
+    if (delta < 0 && changed) {
+      this._ventBurstTimer = Math.max(this._ventBurstTimer, 0.7);
+    }
+
+    const refTank = targets[0] || this.ballastTanks[0];
+    return {
+      changed,
+      clamped,
+      trim: refTank ? refTank.trimOffset : 0,
+      fill: refTank ? clamp(refTank.targetFill + refTank.trimOffset, 0.12, 0.92) : 0.5,
+      id: refTank ? refTank.id : 'ballast',
+    };
+  }
+
+  resetBallast() {
+    let hadTrim = false;
+    for (const tank of this.ballastTanks) {
+      if (Math.abs(tank.trimOffset) > 0.005) hadTrim = true;
+      tank.trimOffset = 0;
+      tank.ventFlash = Math.min(1, tank.ventFlash + 0.55);
+    }
+    this._ventBurstTimer = Math.max(this._ventBurstTimer, 0.8);
+    for (const em of this.emitters) {
+      if (em.kind === 'bubble') em.burst(6, '#c6f8ff');
+    }
+    return hadTrim;
+  }
+
+  adjustPodFocus(podId, delta) {
+    const pod = this.chambers.find((p) => p.id === podId);
+    if (!pod) return null;
+    const step = delta * CONFIG.RIG_CONTROL.POD_FOCUS_STEP;
+    const next = clamp(pod.focusTrim + step, -0.35, 0.35);
+    const changed = Math.abs(next - pod.focusTrim) > 0.001;
+    pod.focusTrim = next;
+    const sparkId = pod.side === 'port' ? 'port-conduit-spark' : 'starboard-conduit-spark';
+    const spark = this.emitters.find((e) => e.id === sparkId);
+    if (spark && changed) spark.burst(5, pod.accentColor);
+    return {
+      changed,
+      clamped: !changed,
+      focusPct: Math.round(clamp(0.5 + pod.focusTrim / 0.7, 0, 1) * 100),
+      label: pod.role === 'intake' ? 'COL-A Pod' : 'COL-B Pod',
+    };
+  }
+
+  findComponentAt(worldX, worldY) {
+    const cfg = CONFIG.RIG_CONTROL;
+    for (const pod of this.chambers) {
+      const d = Math.hypot(worldX - pod.x, worldY - pod.y);
+      if (d <= cfg.POD_HIT_RADIUS) {
+        return {
+          id: pod.id,
+          kind: 'pod',
+          label: pod.role === 'intake' ? 'COL-A Intake' : 'COL-B Resonator',
+        };
+      }
+    }
+    for (const tank of this.ballastTanks) {
+      const hw = tank.width * 0.5 + cfg.TANK_HIT_PAD;
+      const hh = tank.height * 0.5 + cfg.TANK_HIT_PAD;
+      if (
+        worldX >= tank.x - hw &&
+        worldX <= tank.x + hw &&
+        worldY >= tank.y - hh &&
+        worldY <= tank.y + hh
+      ) {
+        return {
+          id: tank.id,
+          kind: 'ballast',
+          label: tank.side === 'port' ? 'Port Ballast' : 'Starboard Ballast',
+        };
+      }
+    }
+    return null;
+  }
+
+  getComponentInfo(id) {
+    const pod = this.chambers.find((p) => p.id === id);
+    if (pod) {
+      const focusPct = Math.round(clamp(0.5 + pod.focusTrim / 0.7, 0, 1) * 100);
+      return {
+        id: pod.id,
+        kind: 'pod',
+        label: pod.role === 'intake' ? 'COL-A' : 'COL-B',
+        detail: `Focus ${focusPct}% · ${pod.state}`,
+      };
+    }
+    const tank = this.ballastTanks.find((t) => t.id === id);
+    if (tank) {
+      const fillPct = Math.round(clamp(tank.fill, 0, 1) * 100);
+      return {
+        id: tank.id,
+        kind: 'ballast',
+        label: tank.side === 'port' ? 'Port Ballast' : 'Stbd Ballast',
+        detail: `Fill ${fillPct}% · ${tank.state}`,
+      };
+    }
+    return null;
   }
 
   onChamberChange() {
@@ -346,12 +507,74 @@ export class NautilusVehicleRig {
     }
   }
 
-  update(dt, state) {
+  update(dt, state, moveVector = { x: 0, y: 0 }) {
     const env = state.environment || {};
+    const cfg = CONFIG.RIG_CONTROL;
     const heat = clamp(env.heat ?? 0, 0, 1);
     const pressureNorm = clamp(env.pressureNorm ?? 0.2, 0, 1);
     const total = Math.max(1, state.totalReceivers || 1);
     const lockedRatio = clamp((state.lockedReceivers || 0) / total, 0, 1);
+
+    // Narrow trench maneuvering physics (gentle buoyancy pull from ballast trim)
+    const avgTrim = this.getAverageBallastTrim();
+    const buoyancyTargetY = (avgTrim / cfg.BALLAST_MAX_TRIM) * cfg.BALLAST_BUOYANCY_PULL;
+    if (moveVector.x !== 0) {
+      this.velX = clamp(this.velX + moveVector.x * cfg.THRUST_ACCEL_X * dt, -cfg.MAX_SPEED_X, cfg.MAX_SPEED_X);
+    } else {
+      this.velX *= Math.exp(-cfg.WATER_DRAG * dt);
+    }
+    if (moveVector.y !== 0) {
+      this.velY = clamp(this.velY + moveVector.y * cfg.THRUST_ACCEL_Y * dt, -cfg.MAX_SPEED_Y, cfg.MAX_SPEED_Y);
+    } else {
+      // Gently drift toward natural buoyancy depth equilibrium
+      const pull = (buoyancyTargetY - this.offsetY) * 2.2;
+      this.velY += pull * dt;
+      this.velY *= Math.exp(-cfg.WATER_DRAG * dt);
+    }
+
+    this.offsetX += this.velX * dt;
+    this.offsetY += this.velY * dt;
+
+    let hitWall = false;
+    const clampFlags = { left: false, right: false, top: false, bottom: false };
+    if (this.offsetX <= -cfg.MAX_OFFSET_X) {
+      this.offsetX = -cfg.MAX_OFFSET_X;
+      if (this.velX < -10) hitWall = true;
+      this.velX = Math.max(0, this.velX * -0.18);
+      clampFlags.left = true;
+    } else if (this.offsetX >= cfg.MAX_OFFSET_X) {
+      this.offsetX = cfg.MAX_OFFSET_X;
+      if (this.velX > 10) hitWall = true;
+      this.velX = Math.min(0, this.velX * -0.18);
+      clampFlags.right = true;
+    }
+    if (this.offsetY <= -cfg.MAX_OFFSET_Y) {
+      this.offsetY = -cfg.MAX_OFFSET_Y;
+      if (this.velY < -10) hitWall = true;
+      this.velY = Math.max(0, this.velY * -0.18);
+      clampFlags.top = true;
+    } else if (this.offsetY >= cfg.MAX_OFFSET_Y) {
+      this.offsetY = cfg.MAX_OFFSET_Y;
+      if (this.velY > 10) hitWall = true;
+      this.velY = Math.min(0, this.velY * -0.18);
+      clampFlags.bottom = true;
+    }
+    this.trenchClamp = clampFlags;
+
+    if (this._bumpCooldown > 0) this._bumpCooldown = Math.max(0, this._bumpCooldown - dt);
+    let bumpedWall = false;
+    if (hitWall && this._bumpCooldown <= 0) {
+      this._bumpCooldown = 0.55;
+      bumpedWall = true;
+    }
+
+    if (state.rigOffset) {
+      state.rigOffset.x = this.offsetX;
+      state.rigOffset.y = this.offsetY;
+    }
+    if (state.trenchClamp) {
+      state.trenchClamp = clampFlags;
+    }
 
     // Detect chamber transition & receiver lock pulses
     if (state.chamberIndex !== this._prevChamberIndex) {
@@ -376,8 +599,9 @@ export class NautilusVehicleRig {
       this.hullState = RIG_STATES.STANDBY;
     }
 
-    // Propeller & sonar sweep kinematics
-    const propSpeed = state.allLocked ? 14 : 6.2 + heat * 4.5;
+    // Propeller & sonar sweep kinematics respond to thrust
+    const thrustMag = Math.hypot(moveVector.x, moveVector.y);
+    const propSpeed = (state.allLocked ? 14 : 6.2 + heat * 4.5) + thrustMag * 12;
     this.propAngle += propSpeed * dt;
     this.sonarSweep = (this.sonarSweep + dt * 1.15) % (Math.PI * 2);
 
@@ -428,9 +652,10 @@ export class NautilusVehicleRig {
       : pressureNorm > 0.68
         ? RIG_STATES.PRESSURIZED
         : RIG_STATES.STANDBY;
-    const fillTarget = clamp(0.24 + pressureNorm * 0.62 - (isVenting ? 0.06 : 0), 0.16, 0.88);
+    const baseFill = clamp(0.24 + pressureNorm * 0.62 - (isVenting ? 0.06 : 0), 0.16, 0.88);
     for (const tank of this.ballastTanks) {
-      tank.update(dt, { targetFill: fillTarget, state: tankState, venting: isVenting });
+      const targetFill = clamp(baseFill + tank.trimOffset, 0.12, 0.92);
+      tank.update(dt, { targetFill, state: tankState, venting: isVenting });
     }
 
     // Update attached particle emitters
@@ -441,7 +666,10 @@ export class NautilusVehicleRig {
           isVenting ? 2.4 : 0.75 + pressureNorm * 0.45
         );
       } else if (em.kind === 'wake') {
-        em.setState(this.hullState, state.allLocked ? 1.8 : 0.95 + heat * 0.55);
+        em.setState(
+          this.hullState,
+          (state.allLocked ? 1.8 : 0.95 + heat * 0.55) + thrustMag * 1.4
+        );
       } else {
         em.setState(
           state.allLocked ? RIG_STATES.LOCKED : lockedRatio > 0 ? RIG_STATES.CHARGING : RIG_STATES.STANDBY,
@@ -472,6 +700,8 @@ export class NautilusVehicleRig {
 
     // Sync outer hull directional beam indicators to active emitter & receivers
     this._syncNodeIndicators(dt, state);
+
+    return { bumpedWall, clampFlags };
   }
 
   _syncNodeIndicators(dt, state) {

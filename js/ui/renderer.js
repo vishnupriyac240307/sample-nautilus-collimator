@@ -48,13 +48,15 @@ export class GameRenderer {
     this._cm.beginScreenSpace();
     this._drawAbyssBackground(ctx, w, h, state);
 
-    // 2. Centered world-space Nautilus chamber
+    // 2. Centered world-space Nautilus chamber + maneuvering rig offset
     const shakeX =
       state.shakeIntensity > 0.01 ? (Math.random() - 0.5) * state.shakeIntensity : 0;
     const shakeY =
       state.shakeIntensity > 0.01 ? (Math.random() - 0.5) * state.shakeIntensity : 0;
+    const rigX = state.rigOffset?.x ?? 0;
+    const rigY = state.rigOffset?.y ?? 0;
 
-    this._cm.beginWorldSpace(shakeX, shakeY);
+    this._cm.beginWorldSpace(shakeX, shakeY, rigX, rigY);
     this._drawAmbientParticles(ctx, state.clock);
     if (this._rig) {
       this._drawVehicleRigBack(ctx, state);
@@ -167,9 +169,11 @@ export class GameRenderer {
 
     if (!this._env) return;
 
-    // Layer 4: Distant parallax abyssal canyon walls
-    const swayX = Math.sin(clock * 0.11) * w * 0.008;
-    const swayY = Math.cos(clock * 0.08) * h * 0.004;
+    // Layer 4: Distant parallax abyssal canyon walls (shift subtly opposite rig steering)
+    const rigX = state.rigOffset?.x ?? 0;
+    const rigY = state.rigOffset?.y ?? 0;
+    const swayX = Math.sin(clock * 0.11) * w * 0.008 - rigX * 0.35;
+    const swayY = Math.cos(clock * 0.08) * h * 0.004 - rigY * 0.25;
     this._drawTrenchRidge(ctx, w, h, this._env.farRidgeLeft, 'left', '#05131f', 0.86, swayX * 0.5, swayY);
     this._drawTrenchRidge(ctx, w, h, this._env.farRidgeRight, 'right', '#05131f', 0.86, swayX * 0.5, swayY);
 
@@ -177,8 +181,8 @@ export class GameRenderer {
     this._drawThermalUnderGlow(ctx, w, h, heat, clock);
 
     // Layer 6: Midground basalt shelves framing the chasm
-    this._drawTrenchRidge(ctx, w, h, this._env.midRidgeLeft, 'left', '#07111a', 0.96, swayX, 0);
-    this._drawTrenchRidge(ctx, w, h, this._env.midRidgeRight, 'right', '#07111a', 0.96, swayX, 0);
+    this._drawTrenchRidge(ctx, w, h, this._env.midRidgeLeft, 'left', '#07111a', 0.96, swayX, -rigY * 0.4);
+    this._drawTrenchRidge(ctx, w, h, this._env.midRidgeRight, 'right', '#07111a', 0.96, swayX, -rigY * 0.4);
 
     // Layer 7: Vent mineral smoke plumes rising behind foreground spires
     this._drawVentPlumes(ctx, w, h, heat);
@@ -527,6 +531,41 @@ export class GameRenderer {
       ctx.fillStyle = cornerGrad;
       ctx.fillRect(0, h * 0.74, w, h * 0.26);
     }
+
+    // Subtle narrow-trench boundary warning glow when rig contacts hull clearance limit
+    const clampFlags = state.trenchClamp;
+    if (clampFlags) {
+      const pulse = 0.55 + 0.45 * Math.sin(state.clock * 10);
+      const warnAlpha = 0.28 * pulse;
+      if (clampFlags.left) {
+        const g = ctx.createLinearGradient(0, 0, 72, 0);
+        g.addColorStop(0, `rgba(255, 148, 72, ${warnAlpha})`);
+        g.addColorStop(1, 'rgba(255, 148, 72, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 72, h);
+      }
+      if (clampFlags.right) {
+        const g = ctx.createLinearGradient(w, 0, w - 72, 0);
+        g.addColorStop(0, `rgba(255, 148, 72, ${warnAlpha})`);
+        g.addColorStop(1, 'rgba(255, 148, 72, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(w - 72, 0, 72, h);
+      }
+      if (clampFlags.top) {
+        const g = ctx.createLinearGradient(0, 0, 0, 62);
+        g.addColorStop(0, `rgba(255, 148, 72, ${warnAlpha})`);
+        g.addColorStop(1, 'rgba(255, 148, 72, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, 62);
+      }
+      if (clampFlags.bottom) {
+        const g = ctx.createLinearGradient(0, h, 0, h - 62);
+        g.addColorStop(0, `rgba(255, 148, 72, ${warnAlpha})`);
+        g.addColorStop(1, 'rgba(255, 148, 72, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, h - 62, w, 62);
+      }
+    }
     ctx.restore();
   }
 
@@ -865,15 +904,23 @@ export class GameRenderer {
 
   _drawVehicleRigFront(ctx, state) {
     const rig = this._rig;
+    const selectedId = state.selectedComponent?.id || null;
+    const hoveredId = state.hoveredComponent?.id || null;
 
     // 1. Two connected collimator chamber pods (Port & Starboard)
     for (const pod of rig.chambers) {
       this._drawCollimatorPod(ctx, pod, state.clock);
+      if (pod.id === selectedId || pod.id === hoveredId) {
+        this._drawPodSelectionHalo(ctx, pod, pod.id === hoveredId, state.clock);
+      }
     }
 
     // 2. Two cylindrical ballast tanks with live hydrostatic seawater fill
     for (const tank of rig.ballastTanks) {
       this._drawBallastTank(ctx, tank, state.clock);
+      if (tank.id === selectedId || tank.id === hoveredId) {
+        this._drawTankSelectionHalo(ctx, tank, tank.id === hoveredId, state.clock);
+      }
     }
 
     // 3. Directional beam indicators (conduits + outer hull alignment chevrons)
@@ -882,6 +929,39 @@ export class GameRenderer {
 
     // 4. Rig particle emitters (ballast purge bubbles, thruster wakes, conduit sparks)
     this._drawRigParticles(ctx, rig.emitters);
+  }
+
+  _drawPodSelectionHalo(ctx, pod, isHovered, clock) {
+    ctx.save();
+    ctx.translate(pod.x, pod.y);
+    ctx.rotate(clock * (isHovered ? 0.65 : 0.35));
+    ctx.strokeStyle = isHovered ? 'rgba(62, 240, 228, 0.9)' : 'rgba(255, 203, 87, 0.85)';
+    ctx.lineWidth = 2.4;
+    const r = pod.radius + 13;
+    for (let i = 0; i < 4; i++) {
+      const a = i * (Math.PI / 2) + 0.28;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, a, a + 0.56);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawTankSelectionHalo(ctx, tank, isHovered, clock) {
+    const hw = tank.width * 0.5 + 8;
+    const hh = tank.height * 0.5 + 8;
+    const pulse = 0.65 + 0.35 * Math.sin(clock * 6);
+    ctx.save();
+    ctx.translate(tank.x, tank.y);
+    ctx.strokeStyle = isHovered
+      ? `rgba(62, 240, 228, ${0.65 + pulse * 0.3})`
+      : `rgba(255, 203, 87, ${0.6 + pulse * 0.3})`;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.roundRect(-hw, -hh, hw * 2, hh * 2, hh);
+    ctx.stroke();
+    ctx.restore();
   }
 
   _drawCollimatorPod(ctx, pod, clock) {
@@ -1435,7 +1515,7 @@ export class GameRenderer {
       const isHovered = node.id === state.hoveredNodeId;
       const isSelected = node.id === state.selectedNodeId;
 
-      if (node.rotatable && (isHovered || isSelected)) {
+      if (isHovered || isSelected) {
         this._drawSelectionHalo(ctx, node, isHovered, isSelected, state.clock);
       }
 

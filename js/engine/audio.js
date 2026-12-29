@@ -132,4 +132,68 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.18);
   }
+
+  /**
+   * Soft pneumatic valve hiss / water fill cue for ballast adjustment.
+   */
+  playBallastAdjust(flooding = true) {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+    const osc = this._ctx.createOscillator();
+    const gain = this._ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(flooding ? 210 : 320, now);
+    osc.frequency.exponentialRampToValueAtTime(flooding ? 125 : 490, now + 0.11);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.065, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+    osc.connect(gain);
+    gain.connect(this._ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
+  /**
+   * Crisp muted tick when selecting an individual chamber or hull component.
+   */
+  playSelect() {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+    const osc = this._ctx.createOscillator();
+    const gain = this._ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(720, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.04);
+
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+    osc.connect(gain);
+    gain.connect(this._ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  /**
+   * Low damped thud when the rig gently bumps a narrow trench boundary.
+   */
+  playWallBump() {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+    const osc = this._ctx.createOscillator();
+    const gain = this._ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(112, now);
+    osc.frequency.exponentialRampToValueAtTime(54, now + 0.1);
+
+    gain.gain.setValueAtTime(0.075, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.connect(gain);
+    gain.connect(this._ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
 }

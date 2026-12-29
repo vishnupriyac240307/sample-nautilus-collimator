@@ -10,6 +10,7 @@ export class HudController {
 
     this.hud = document.getElementById('hud');
     this.controlsBar = document.getElementById('controls-bar');
+    this.selectedBadgeEl = document.getElementById('hud-selected');
     this.telemetry = document.getElementById('telemetry');
 
     this.depthEl = document.getElementById('hud-depth');
@@ -143,7 +144,25 @@ export class HudController {
     this.iconAudioOn.classList.toggle('hidden', state.audioMuted);
     this.iconAudioOff.classList.toggle('hidden', !state.audioMuted);
 
+    this.updateControlBadge(state);
     this.updateTelemetry(state.environment, state.clock, forceTelemetry);
+  }
+
+  updateControlBadge(state) {
+    if (!this.selectedBadgeEl) return;
+    if (state.controlFeedbackTimer > 0 && state.controlFeedback) {
+      this.selectedBadgeEl.textContent = state.controlFeedback;
+      this.selectedBadgeEl.dataset.tone = state.controlFeedbackTone || 'info';
+      return;
+    }
+    if (state.selectedComponent) {
+      const comp = state.selectedComponent;
+      this.selectedBadgeEl.textContent = comp.detail ? `${comp.label} · ${comp.detail}` : comp.label;
+      this.selectedBadgeEl.dataset.tone = state.allLocked ? 'lock' : 'info';
+    } else {
+      this.selectedBadgeEl.textContent = 'Rig Ready';
+      this.selectedBadgeEl.dataset.tone = 'info';
+    }
   }
 
   updateTelemetry(env, clock = 0, force = false) {
