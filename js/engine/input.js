@@ -165,6 +165,14 @@ export class InputController {
       case 'B':
         this._cb.onAutoTrimBallast?.();
         break;
+      case 'f':
+      case 'F':
+        this._cb.onStabilizePressure?.();
+        break;
+      case 'g':
+      case 'G':
+        this._cb.onEmergencyCorrect?.();
+        break;
       case 'r':
       case 'R':
         this._cb.onReset?.();

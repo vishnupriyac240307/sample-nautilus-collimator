@@ -81,6 +81,8 @@ class NautilusCollimatorGame {
       onOperateSelected: (dir) => this.operateSelected(dir),
       onAdjustBallast: (dir) => this.adjustBallast('all', dir),
       onAutoTrimBallast: () => this.autoTrimBallast(),
+      onStabilizePressure: () => this.activatePressureStabilizer(),
+      onEmergencyCorrect: () => this.triggerEmergencyBallastCorrection(),
       onReset: () => {
         if (
           this.state.phase === GAME_PHASES.PLAYING ||
@@ -175,6 +177,9 @@ class NautilusCollimatorGame {
     this.state.hullIntegrity = this.collisions.hullIntegrity;
     this.state.pressureExposure = 0;
     this.state.activeContacts = [];
+    this.state.stabilizerTimer = 0;
+    this.state.stabilizerCooldown = 0;
+    this.state.emergencyCharges = 2;
     this.state.hazards = { ...this.hazards.effects };
     this.vehicleRig.resetControls();
     this._updateCollimationState();
@@ -550,6 +555,53 @@ class NautilusCollimatorGame {
     this._syncSelectedComponentState();
   }
 
+  activatePressureStabilizer() {
+    this.sound.unlock();
+    if (this.state.phase !== GAME_PHASES.PLAYING) return;
+    if ((this.state.stabilizerTimer || 0) > 0) {
+      this._setFeedback('Stabilizer Already Active', 'info', 1.0);
+      return;
+    }
+    if ((this.state.stabilizerCooldown || 0) > 0) {
+      this._setFeedback(`Stabilizer Cooling · ${Math.ceil(this.state.stabilizerCooldown)}s`, 'warn', 1.1);
+      return;
+    }
+    this.state.stabilizerTimer = 6.0;
+    this.state.stabilizerCooldown = 12.0;
+    this.sound.playReceiverLock(2);
+    this._setFeedback('Pressure Stabilized · 6.0s', 'lock', 1.6);
+  }
+
+  triggerEmergencyBallastCorrection() {
+    this.sound.unlock();
+    if (this.state.phase !== GAME_PHASES.PLAYING) return;
+    if ((this.state.emergencyCharges || 0) <= 0) {
+      this.sound.playWallBump();
+      this._setFeedback('No Emergency Charges Left', 'warn', 1.2);
+      return;
+    }
+    const target = this.state.chamberCollimation || { targetPortFill: 0.5, targetStbdFill: 0.5 };
+    const env = this.state.environment || {};
+    const pNorm = Math.max(0.08, Math.min(1, ((env.pressureMPa ?? 32) - 25) / 50));
+    const baseFill = Math.max(0.16, Math.min(0.88, 0.24 + pNorm * 0.62));
+    const [portTank, stbdTank] = this.vehicleRig.ballastTanks;
+    if (portTank) {
+      portTank.trimOffset = Math.max(-0.42, Math.min(0.42, target.targetPortFill - baseFill));
+      portTank.fill = target.targetPortFill;
+      portTank.ventFlash = 1;
+    }
+    if (stbdTank) {
+      stbdTank.trimOffset = Math.max(-0.42, Math.min(0.42, target.targetStbdFill - baseFill));
+      stbdTank.fill = target.targetStbdFill;
+      stbdTank.ventFlash = 1;
+    }
+    this.state.emergencyCharges -= 1;
+    this.sound.playBallastAdjust(false);
+    this.particles.spawnWave(CONFIG.CHAMBER_CENTER_X, CONFIG.CHAMBER_CENTER_Y, '#3ef0e4', CONFIG.CHAMBER_RADIUS, 0.6);
+    this._setFeedback(`Emergency Trim · ${this.state.emergencyCharges} left`, 'lock', 1.6);
+    this._updateCollimationState();
+  }
+
   adjustPodFocus(podId, direction) {
     this.sound.unlock();
     if (this.state.phase !== GAME_PHASES.PLAYING) return;
@@ -659,8 +711,23 @@ class NautilusCollimatorGame {
 
     // Advance dynamic abyssal hazards during active gameplay (calm ambient drift on menu)
     if (this.state.phase === GAME_PHASES.PLAYING) {
+      if ((this.state.stabilizerTimer || 0) > 0) {
+        this.state.stabilizerTimer = Math.max(0, this.state.stabilizerTimer - dt);
+      }
+      if ((this.state.stabilizerCooldown || 0) > 0) {
+        this.state.stabilizerCooldown = Math.max(0, this.state.stabilizerCooldown - dt);
+      }
       const hazStep = this.hazards.update(dt, this.state.environment);
-      this.state.hazards = hazStep.effects;
+      const stabilized = (this.state.stabilizerTimer || 0) > 0;
+      this.state.hazards = stabilized
+        ? {
+            ...hazStep.effects,
+            portTargetShift: 0,
+            stbdTargetShift: 0,
+            wobbleBonus: hazStep.effects.wobbleBonus * 0.35,
+            divergenceBonusDeg: hazStep.effects.divergenceBonusDeg * 0.3,
+          }
+        : hazStep.effects;
       if (hazStep.ventTelegraphStarted) {
         this.sound.playHazardWarning();
       } else if (hazStep.ventErupted) {
