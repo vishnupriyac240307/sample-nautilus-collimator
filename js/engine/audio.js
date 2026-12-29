@@ -196,4 +196,51 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.13);
   }
+
+  /**
+   * Subtle sonar double-pulse warning when a trench vent becomes unstable.
+   */
+  playHazardWarning() {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const t = now + i * 0.16;
+      const osc = this._ctx.createOscillator();
+      const gain = this._ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(510, t);
+      osc.frequency.exponentialRampToValueAtTime(420, t + 0.1);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.055, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      osc.connect(gain);
+      gain.connect(this._ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.13);
+    }
+  }
+
+  /**
+   * Low underwater hydrothermal vent eruption rumble.
+   */
+  playVentEruption() {
+    if (this.muted || !this._ctx) return;
+    const now = this._ctx.currentTime;
+    const osc = this._ctx.createOscillator();
+    const gain = this._ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(92, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.45);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.05, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    const filter = this._ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(190, now);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this._ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
 }

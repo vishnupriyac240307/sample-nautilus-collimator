@@ -103,6 +103,28 @@ export function createInitialState(chamberCount) {
       tolerance: 0.24,
     },
 
+    // Live dynamic abyssal hazards state (driven by AbyssalHazardSystem)
+    hazards: {
+      chamberScale: 1,
+      thermalStrain: 0,
+      thermalState: 'nominal',
+      portTargetShift: 0,
+      stbdTargetShift: 0,
+      wobbleBonus: 0,
+      divergenceBonusDeg: 0,
+      pushX: 0,
+      pushY: 0,
+      ventPhase: 'quiet',
+      ventSide: 'left',
+      ventIntensity: 0,
+      ventCountdown: 0,
+      depthOffsetMeters: 0,
+      pressureZoneKey: 'nominal',
+      pressureZoneLabel: 'Nominal',
+      activeAlert: '',
+      alertTone: 'none',
+    },
+
     // Campaign progression (persisted in memory + localStorage if available)
     progress: createEmptyProgress(chamberCount),
 

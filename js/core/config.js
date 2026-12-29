@@ -84,6 +84,22 @@ export const CONFIG = Object.freeze({
     BASE_SPAWN_RATE: 24,
     MAX_SPAWN_RATE: 56,
   }),
+
+  // Dynamic abyssal hazards (thermal expansion, unstable vents, pressure zones)
+  HAZARDS: Object.freeze({
+    MAX_CHAMBER_SCALE_DELTA: 0.024, // +/-2.4% brass housing thermal breathing
+    THERMAL_TARGET_SHIFT: 0.045,
+    ZONE_TARGET_SHIFT: 0.035,
+    VENT_TARGET_SHIFT: 0.055,
+    VENT_INITIAL_DELAY: 11.5,
+    VENT_CALM_SECONDS: 14.0,
+    VENT_TELEGRAPH_SECONDS: 2.8,
+    VENT_ERUPTION_SECONDS: 3.2,
+    VENT_RECOVERY_SECONDS: 2.0,
+    VENT_PUSH_FORCE: 62,
+    PRESSURE_ZONE_PERIOD_SECONDS: 42,
+    MAX_DEPTH_ZONE_SHIFT_METERS: 420,
+  }),
 });
 
 export const BEAM_COLORS = Object.freeze({

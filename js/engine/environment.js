@@ -210,9 +210,12 @@ export class AbyssalEnvironment {
     // Advance smooth periodic thermal cycle
     this.cyclePhase = (this.cyclePhase + dt / this.cfg.THERMAL_CYCLE_SECONDS) % 1;
 
-    // Smoothly descend/ascend to active chamber's trench depth
+    // Smoothly descend/ascend to active chamber's trench depth + gradual depth pressure zone drift
+    const hazardEffects = state?.hazards || null;
+    const zoneOffset = hazardEffects?.depthOffsetMeters ?? 0;
+    const effectiveTargetDepth = this.targetDepthMeters + zoneOffset;
     const depthSmooth = 1 - Math.exp(-dt * 2.2);
-    this.depthMeters = lerp(this.depthMeters, this.targetDepthMeters, depthSmooth);
+    this.depthMeters = lerp(this.depthMeters, effectiveTargetDepth, depthSmooth);
 
     // Shaped thermal surge curve: calm cool trough, pronounced warm hydrothermal peak
     const rawWave = 0.5 - 0.5 * Math.cos(this.cyclePhase * Math.PI * 2);
@@ -278,23 +281,35 @@ export class AbyssalEnvironment {
       env.thermalPhaseKey = thermalPhaseKey;
     }
 
-    // Spawn mineral plumes, embers, and bubbles scaled by thermal activity
-    this._plumeTimer += dt * (0.65 + ventActivity * 1.15);
+    // Boost plume & ember activity on unstable/erupting trench vents
+    const ventBoost = hazardEffects?.ventIntensity ?? 0;
+    const eruptSide = hazardEffects?.ventSide || 'left';
+    const eruptActive = hazardEffects?.ventPhase === 'erupting' || hazardEffects?.ventPhase === 'telegraph';
+    const pickHazardVent = (list) => {
+      if (eruptActive && eruptSide !== 'both') {
+        const sided = list.filter((v) => v.side === eruptSide);
+        if (sided.length) return sided[Math.floor(Math.random() * sided.length)];
+      }
+      return list[Math.floor(Math.random() * list.length)];
+    };
+
+    // Spawn mineral plumes, embers, and bubbles scaled by thermal + hazard activity
+    this._plumeTimer += dt * (0.65 + ventActivity * 1.15 + ventBoost * 1.8);
     while (this._plumeTimer >= 0.18) {
       this._plumeTimer -= 0.18;
       if (this.plumes.length < this.cfg.MAX_PLUME_PARTICLES) {
         const candidates = this.vents.filter((v) => v.active);
-        const vent = candidates[Math.floor(Math.random() * candidates.length)];
+        const vent = pickHazardVent(candidates);
         if (vent) this.plumes.push(this._createPlume(vent, 0));
       }
     }
 
-    this._emberTimer += dt * Math.max(0, heat - 0.12) * 3.8;
+    this._emberTimer += dt * (Math.max(0, heat - 0.12) * 3.8 + (eruptActive ? ventBoost * 5.2 : 0));
     while (this._emberTimer >= 0.22) {
       this._emberTimer -= 0.22;
       if (this.embers.length < this.cfg.MAX_EMBER_PARTICLES) {
         const candidates = this.vents.filter((v) => v.active);
-        const vent = candidates[Math.floor(Math.random() * candidates.length)];
+        const vent = pickHazardVent(candidates);
         if (vent) this.embers.push(this._createEmber(vent));
       }
     }

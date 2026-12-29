@@ -11,17 +11,21 @@ export class HudController {
     this.hud = document.getElementById('hud');
     this.controlsBar = document.getElementById('controls-bar');
     this.selectedBadgeEl = document.getElementById('hud-selected');
+    this.hazardBannerEl = document.getElementById('hud-hazard');
+    this.hazardTextEl = document.getElementById('hud-hazard-text');
     this.telemetry = document.getElementById('telemetry');
 
     this.depthEl = document.getElementById('hud-depth');
     this.pressureEl = document.getElementById('hud-pressure');
     this.pressureBarEl = document.getElementById('hud-pressure-bar');
+    this.pressureZoneEl = document.getElementById('hud-pressure-zone');
     this.pressureFillEl = document.getElementById('gauge-pressure-fill');
 
     this.thermalCard = document.querySelector('.telemetry-thermal');
     this.tempEl = document.getElementById('hud-temp');
     this.tempFillEl = document.getElementById('gauge-temp-fill');
     this.thermalPhaseEl = document.getElementById('hud-thermal-phase');
+    this.thermalStrainEl = document.getElementById('hud-thermal-strain');
     this.ventStateEl = document.getElementById('hud-vent-state');
 
     this.chamberEl = document.getElementById('hud-chamber');
@@ -121,6 +125,9 @@ export class HudController {
     this.hud.classList.toggle('hidden', !inGame);
     this.telemetry?.classList.toggle('hidden', !inGame);
     this.controlsBar.classList.toggle('hidden', phase !== GAME_PHASES.PLAYING);
+    if (phase !== GAME_PHASES.PLAYING) {
+      this.hazardBannerEl?.classList.add('hidden');
+    }
 
     this.overlayMenu.classList.toggle('hidden', phase !== GAME_PHASES.MENU);
     this.overlayPause.classList.toggle('hidden', phase !== GAME_PHASES.PAUSED);
@@ -150,7 +157,29 @@ export class HudController {
 
     this.updateControlBadge(state);
     this.updateCollimationReadout(state.collimation, state.beamMetrics);
+    this.updateHazardDisplay(state.hazards, state.phase === GAME_PHASES.PLAYING);
     this.updateTelemetry(state.environment, state.clock, forceTelemetry);
+  }
+
+  updateHazardDisplay(haz, visible) {
+    if (this.hazardBannerEl && this.hazardTextEl) {
+      const show = Boolean(visible && haz && haz.activeAlert);
+      this.hazardBannerEl.classList.toggle('hidden', !show);
+      if (show) {
+        this.hazardTextEl.textContent = haz.activeAlert;
+        this.hazardBannerEl.dataset.tone = haz.alertTone || 'warn';
+      }
+    }
+    if (this.pressureZoneEl && haz) {
+      this.pressureZoneEl.textContent = haz.pressureZoneLabel || 'Nominal';
+      this.pressureZoneEl.dataset.zone = haz.pressureZoneKey || 'nominal';
+    }
+    if (this.thermalStrainEl && haz) {
+      const pct = ((haz.chamberScale ?? 1) - 1) * 100;
+      const prefix = pct >= 0.05 ? '+' : '';
+      this.thermalStrainEl.textContent = `${prefix}${pct.toFixed(1)}%`;
+      this.thermalStrainEl.dataset.strain = haz.thermalState || 'nominal';
+    }
   }
 
   updateCollimationReadout(col, beamMetrics = null) {

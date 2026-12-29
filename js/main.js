@@ -12,6 +12,7 @@ import { BeamParticleSystem } from './engine/beamParticles.js';
 import { CanvasManager } from './engine/canvas.js';
 import { computeBeamCollimation } from './engine/collimator.js';
 import { AbyssalEnvironment } from './engine/environment.js';
+import { AbyssalHazardSystem } from './engine/hazards.js';
 import { InputController } from './engine/input.js';
 import { degToRad, dist, shortestAngleDelta } from './engine/math.js';
 import { traceOpticalSystem } from './engine/raycaster.js';
@@ -39,6 +40,7 @@ class NautilusCollimatorGame {
 
     this.canvasManager = new CanvasManager(canvas);
     this.environment = new AbyssalEnvironment();
+    this.hazards = new AbyssalHazardSystem();
     this.particles = new ParticleSystem();
     this.beamParticles = new BeamParticleSystem();
     this.vehicleRig = new NautilusVehicleRig();
@@ -154,6 +156,8 @@ class NautilusCollimatorGame {
     this.particles.clearEffects();
     this.beamParticles.clear();
     this.environment.setChamberIndex(clampedIndex);
+    this.hazards.reset(clampedIndex);
+    this.state.hazards = { ...this.hazards.effects };
     this.vehicleRig.resetControls();
     this._updateCollimationState();
     this._syncSelectedComponentState();
@@ -578,6 +582,7 @@ class NautilusCollimatorGame {
       podFocusAvg,
       tolerance: target.tolerance,
       limits: CONFIG.COLLIMATION,
+      hazards: this.state.hazards,
     });
 
     this.state.collimation = result;
@@ -594,6 +599,7 @@ class NautilusCollimatorGame {
   _recomputeOptics() {
     const result = traceOpticalSystem(this.state.nodes, {
       collimation: this.state.collimation,
+      hazards: this.state.hazards,
     });
     this.state.rays = result.rays;
     this.state.sideRays = result.sideRays;
@@ -626,6 +632,19 @@ class NautilusCollimatorGame {
 
     this.particles.update(dt, this.state.clock);
     this.environment.update(dt, this.state);
+
+    // Advance dynamic abyssal hazards during active gameplay (calm ambient drift on menu)
+    if (this.state.phase === GAME_PHASES.PLAYING) {
+      const hazStep = this.hazards.update(dt, this.state.environment);
+      this.state.hazards = hazStep.effects;
+      if (hazStep.ventTelegraphStarted) {
+        this.sound.playHazardWarning();
+      } else if (hazStep.ventErupted) {
+        this.sound.playVentEruption();
+        this.state.shakeIntensity = Math.max(this.state.shakeIntensity, 4.5);
+      }
+    }
+
     this._updateCollimationState();
     const rigStatus = this.vehicleRig.update(dt, this.state, moveVec);
 

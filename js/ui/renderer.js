@@ -128,7 +128,14 @@ export class GameRenderer {
     ctx.fillStyle = oceanGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Layer 2: Ambient radial water glow behind chamber
+    // Layer 2: Ambient radial water glow behind chamber + pressure-zone depth wash
+    const zoneKey = state.hazards?.pressureZoneKey || 'nominal';
+    const zoneTint =
+      zoneKey === 'downdraft'
+        ? 'rgba(18, 36, 86, 0.24)'
+        : zoneKey === 'upwelling'
+          ? 'rgba(26, 98, 108, 0.22)'
+          : 'rgba(20, 74, 96, 0.28)';
     const centerGlow = ctx.createRadialGradient(
       w * 0.5,
       h * 0.44,
@@ -137,7 +144,7 @@ export class GameRenderer {
       h * 0.48,
       Math.max(w, h) * 0.65
     );
-    centerGlow.addColorStop(0, flash > 0.05 ? 'rgba(30, 108, 128, 0.34)' : 'rgba(20, 74, 96, 0.28)');
+    centerGlow.addColorStop(0, flash > 0.05 ? 'rgba(30, 108, 128, 0.34)' : zoneTint);
     centerGlow.addColorStop(0.58, 'rgba(6, 26, 40, 0.12)');
     centerGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = centerGlow;
@@ -201,8 +208,69 @@ export class GameRenderer {
     // Layer 10: Rising embers, hydrothermal bubbles & heat shimmer arcs
     this._drawVentParticles(ctx, w, h, clock, heat);
 
+    // Layer 10b: Unstable trench vent telegraph rings & eruption columns
+    if (state.hazards && state.hazards.ventPhase !== 'quiet') {
+      this._drawVentHazardWarnings(ctx, w, h, clock, state.hazards);
+    }
+
     // Layer 11: Multi-depth marine snow
     this._drawMarineSnow(ctx, w, h, clock);
+  }
+
+  _drawVentHazardWarnings(ctx, w, h, clock, haz) {
+    const isErupting = haz.ventPhase === 'erupting';
+    const isTelegraph = haz.ventPhase === 'telegraph';
+    const sides =
+      haz.ventSide === 'both' ? ['left', 'right'] : [haz.ventSide || 'left'];
+    const intensity = clamp(haz.ventIntensity ?? 0, 0, 1);
+
+    ctx.save();
+    for (const side of sides) {
+      const ventX = side === 'left' ? w * 0.105 : w * 0.895;
+      const ventY = h * 0.72;
+      const pulse = 0.6 + 0.4 * Math.sin(clock * (isErupting ? 18 : 9));
+
+      // Expanding seismic danger rings telegraphing imminent/active vent eruption
+      for (let i = 0; i < 2; i++) {
+        const ringT = (clock * (isErupting ? 1.8 : 1.05) + i * 0.5) % 1;
+        const ringR = 24 + ringT * Math.min(w, h) * (isErupting ? 0.28 : 0.18);
+        ctx.globalAlpha = (1 - ringT) * (isErupting ? 0.55 : 0.36) * Math.max(0.35, intensity);
+        ctx.strokeStyle = isErupting ? '#ff5e3a' : '#ffad4d';
+        ctx.lineWidth = isErupting ? 3.2 : 2.2;
+        ctx.beginPath();
+        ctx.arc(ventX, ventY, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Dramatic upward eruption plume column during active surge
+      if (isErupting) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = 0.34 * intensity * pulse;
+        const colW = Math.max(46, w * 0.08);
+        const colGrad = ctx.createLinearGradient(ventX, h, ventX, h * 0.12);
+        colGrad.addColorStop(0, 'rgba(255, 118, 42, 0.95)');
+        colGrad.addColorStop(0.42, 'rgba(255, 82, 36, 0.45)');
+        colGrad.addColorStop(1, 'rgba(255, 82, 36, 0)');
+        ctx.fillStyle = colGrad;
+        ctx.fillRect(ventX - colW * 0.5, h * 0.12, colW, h * 0.88);
+        ctx.restore();
+      }
+
+      // Pulsing directional danger indicator strip along threatening wall
+      if (isTelegraph || isErupting) {
+        const edgeGrad =
+          side === 'left'
+            ? ctx.createLinearGradient(0, 0, 56, 0)
+            : ctx.createLinearGradient(w, 0, w - 56, 0);
+        edgeGrad.addColorStop(0, isErupting ? `rgba(255, 84, 48, ${0.32 * pulse})` : `rgba(255, 174, 76, ${0.22 * pulse})`);
+        edgeGrad.addColorStop(1, 'rgba(255, 84, 48, 0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = edgeGrad;
+        ctx.fillRect(side === 'left' ? 0 : w - 56, 0, 56, h);
+      }
+    }
+    ctx.restore();
   }
 
   _drawTrenchRidge(ctx, w, h, points, side, color, alpha, offsetX = 0, offsetY = 0) {
@@ -1282,7 +1350,9 @@ export class GameRenderer {
   _drawChamberBase(ctx, state) {
     const cx = CONFIG.CHAMBER_CENTER_X;
     const cy = CONFIG.CHAMBER_CENTER_Y;
-    const R = CONFIG.CHAMBER_RADIUS;
+    // Temperature-driven subtle brass housing expansion/contraction (optical nodes stay exact)
+    const thermalScale = clamp(state.hazards?.chamberScale ?? 1, 0.96, 1.04);
+    const R = CONFIG.CHAMBER_RADIUS * thermalScale;
 
     ctx.save();
 
@@ -1429,6 +1499,23 @@ export class GameRenderer {
         : 'rgba(62, 240, 228, 0.28)';
       ctx.lineWidth = state.allLocked ? 2.5 : 1.5;
       ctx.stroke();
+    }
+
+    // Thermal expansion/contraction structural stress arcs
+    const hazState = state.hazards?.thermalState || 'nominal';
+    if (hazState !== 'nominal') {
+      const stressPulse = 0.55 + 0.45 * Math.sin(state.clock * 5.2);
+      const isExp = hazState === 'expanding';
+      ctx.save();
+      ctx.strokeStyle = isExp
+        ? `rgba(255, 132, 58, ${0.42 * stressPulse})`
+        : `rgba(104, 214, 255, ${0.42 * stressPulse})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([14, 12]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, R + 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Subtle diegetic depth / thermal micro-arc on outer compass housing

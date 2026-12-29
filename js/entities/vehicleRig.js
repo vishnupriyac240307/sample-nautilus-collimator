@@ -522,9 +522,14 @@ export class NautilusVehicleRig {
     const total = Math.max(1, state.totalReceivers || 1);
     const lockedRatio = clamp((state.lockedReceivers || 0) / total, 0, 1);
 
-    // Narrow trench maneuvering physics (gentle buoyancy pull from ballast trim)
+    // Narrow trench maneuvering physics (gentle buoyancy pull from ballast + vent push)
+    const haz = state.hazards || null;
     const avgTrim = this.getAverageBallastTrim();
     const buoyancyTargetY = (avgTrim / cfg.BALLAST_MAX_TRIM) * cfg.BALLAST_BUOYANCY_PULL;
+    if (haz && (haz.pushX || haz.pushY)) {
+      this.velX = clamp(this.velX + haz.pushX * dt, -cfg.MAX_SPEED_X, cfg.MAX_SPEED_X);
+      this.velY = clamp(this.velY + haz.pushY * dt, -cfg.MAX_SPEED_Y, cfg.MAX_SPEED_Y);
+    }
     if (moveVector.x !== 0) {
       this.velX = clamp(this.velX + moveVector.x * cfg.THRUST_ACCEL_X * dt, -cfg.MAX_SPEED_X, cfg.MAX_SPEED_X);
     } else {

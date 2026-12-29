@@ -82,6 +82,12 @@
       </div>
     </header>
 
+    <!-- Dynamic abyssal hazard warning pill (hidden when calm) -->
+    <div id="hud-hazard" class="hazard-banner hidden" data-tone="warn" role="status" aria-live="polite">
+      <span class="hazard-dot" aria-hidden="true"></span>
+      <span id="hud-hazard-text">Thermal Expansion</span>
+    </div>
+
     <!-- Abyssal telemetry: hydrostatic pressure & ambient thermal cycle -->
     <aside id="telemetry" class="telemetry hidden" aria-label="Abyssal trench telemetry">
       <div class="telemetry-card telemetry-pressure" data-phase="nominal">
@@ -98,6 +104,7 @@
           <span class="telemetry-unit">MPa</span>
         </div>
         <span id="hud-pressure-bar" class="telemetry-phase tabular">323 bar</span>
+        <span id="hud-pressure-zone" class="telemetry-zone" data-zone="nominal">Nominal</span>
       </div>
 
       <div class="telemetry-card telemetry-thermal" data-phase="cold">
@@ -114,6 +121,7 @@
           <span class="telemetry-unit">°C</span>
         </div>
         <span id="hud-thermal-phase" class="telemetry-phase">Frigid Drift</span>
+        <span id="hud-thermal-strain" class="telemetry-zone tabular" data-strain="nominal">±0.0%</span>
       </div>
     </aside>
 

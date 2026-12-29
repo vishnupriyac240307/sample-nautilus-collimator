@@ -68,6 +68,7 @@ export function computeBeamCollimation({
   podFocusAvg = 0,
   tolerance = 0.22,
   limits = {},
+  hazards = null,
 }) {
   const minBeamWidth = limits.MIN_BEAM_WIDTH ?? 2.2;
   const maxBeamWidth = limits.MAX_BEAM_WIDTH ?? 14.8;
@@ -78,8 +79,11 @@ export function computeBeamCollimation({
 
   const pFill = clamp(portFill, 0, 1);
   const sFill = clamp(stbdFill, 0, 1);
-  const tpFill = clamp(targetPortFill, 0.12, 0.92);
-  const tsFill = clamp(targetStbdFill, 0.12, 0.92);
+  // Dynamic thermal expansion/contraction, depth zone & unstable vent calibration shift
+  const portShift = hazards?.portTargetShift ?? 0;
+  const stbdShift = hazards?.stbdTargetShift ?? 0;
+  const tpFill = clamp(targetPortFill + portShift, 0.14, 0.9);
+  const tsFill = clamp(targetStbdFill + stbdShift, 0.14, 0.9);
 
   const portMPa = computeChamberPressureMPa(pFill, ambientMPa);
   const stbdMPa = computeChamberPressureMPa(sFill, ambientMPa);
@@ -113,7 +117,8 @@ export function computeBeamCollimation({
   const bloomWidthPx = Number((minBloomWidth + widthCurve * (maxBloomWidth - minBloomWidth)).toFixed(2));
   const coreWidthPx = Number((1.7 + Math.pow(spread, 1.35) * 3.8).toFixed(2));
   const scatterAlpha = clamp(Math.pow(spread, 1.25) * 0.46, 0, 0.46);
-  const wobbleAmp = clamp(diffError * 5.2 + heat * 0.35 * spread, 0, 2.8);
+  const hazardWobble = hazards?.wobbleBonus ?? 0;
+  const wobbleAmp = clamp(diffError * 5.2 + heat * 0.35 * spread + hazardWobble, 0, 3.8);
 
   // Determine overall beam alignment state
   let beamState = COLLIMATION_STATES.SCATTERED;

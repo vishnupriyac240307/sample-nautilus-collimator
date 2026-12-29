@@ -326,9 +326,10 @@ export function traceOpticalSystem(nodes, options = {}) {
 
   // Divergence angle smoothly collapses to 0° (perfectly parallel rays!) when collimated
   const maxDivDeg = CONFIG.COLLIMATION.MAX_DIVERGENCE_DEG;
-  const divergenceDeg = Number((spread * maxDivDeg).toFixed(2));
+  const hazardDivDeg = options.hazards?.divergenceBonusDeg ?? 0;
+  const divergenceDeg = Number(clamp(spread * maxDivDeg + hazardDivDeg * (0.25 + spread * 0.75), 0, 11).toFixed(2));
   const divergenceRad = (divergenceDeg * Math.PI) / 180;
-  const parallelism = Number(clamp(1 - spread, 0, 1).toFixed(3));
+  const parallelism = Number(clamp(1 - divergenceDeg / maxDivDeg, 0, 1).toFixed(3));
 
   const bundleCount = Math.max(1, options.bundleCount ?? CONFIG.COLLIMATION.BUNDLE_RAY_COUNT);
   const halfIndex = Math.floor(bundleCount / 2);
